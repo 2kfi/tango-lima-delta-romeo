@@ -4,8 +4,8 @@ import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import websocketPlugin from '@fastify/websocket'
-import { createWriteStream, existsSync } from 'node:fs'
-import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'
+import { existsSync } from 'node:fs'
+import { mkdir, open, readFile, readdir, rm, stat } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -53,6 +53,7 @@ const app = Fastify({
   bodyLimit: MAX_ASSET_BYTES,
 })
 
+process.umask(0o077)
 await mkdir(ASSET_DIR, { recursive: true })
 await mkdir(ROOMS_DIR, { recursive: true })
 
@@ -298,7 +299,8 @@ app.get<{
 
     // WebSocket handshakes carry cookies. Require both an authenticated session
     // and a same-origin browser Origin before the room is loaded or joined.
-    if (!hasSameOrigin(request) || !getCurrentUser(request)) {
+    const session = auth.getSession(getSessionToken(request))
+    if (!hasSameOrigin(request) || !session) {
       socket.close(1008, 'Authentication required')
       return
     }
@@ -307,6 +309,14 @@ app.get<{
       socket.close(1008, 'Invalid room or session')
       return
     }
+
+    // Expire long-lived sockets at the same absolute time as their HTTP session.
+    const expiryTimer = setTimeout(
+      () => socket.close(1008, 'Session expired'),
+      Math.max(0, session.expiresAt - Date.now())
+    )
+    expiryTimer.unref()
+    socket.once('close', () => clearTimeout(expiryTimer))
 
     const earlyMessages: RawData[] = []
     const collectEarlyMessage = (message: RawData) => earlyMessages.push(message)
@@ -333,6 +343,7 @@ app.put<{ Params: { assetId: string } }>(
 
     const destination = join(ASSET_DIR, assetId)
     let received = 0
+    let createdByThisRequest = false
 
     const sizeLimit = new Transform({
       transform(chunk: Buffer, _encoding, callback) {
@@ -346,10 +357,14 @@ app.put<{ Params: { assetId: string } }>(
     })
 
     try {
-      await pipeline(request.raw, sizeLimit, createWriteStream(destination, { flags: 'wx' }))
+      const handle = await open(destination, 'wx', 0o600)
+      createdByThisRequest = true
+      await pipeline(request.raw, sizeLimit, handle.createWriteStream())
       return reply.send({ ok: true })
     } catch (error) {
-      await rm(destination, { force: true })
+      // Never remove a file that pre-existed this request (for example, an EEXIST
+      // response when a client tries to reuse an asset ID).
+      if (createdByThisRequest) await rm(destination, { force: true })
 
       if (received > MAX_ASSET_BYTES) {
         return reply.code(413).send({ error: 'Asset exceeds the 25 MB upload limit' })
@@ -376,7 +391,7 @@ app.get<{ Params: { assetId: string } }>(
 
       reply
         .header('Content-Type', contentType)
-        .header('Cache-Control', 'private, max-age=31536000, immutable')
+        .header('Cache-Control', 'private, no-store')
         .header('X-Content-Type-Options', 'nosniff')
 
       if (contentType === 'image/svg+xml') {
