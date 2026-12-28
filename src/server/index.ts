@@ -71,7 +71,7 @@ await app.register(helmet, {
 // Cookie parsing must run before route hooks that read the session cookie.
 await app.register(cookie)
 await app.register(rateLimit, { global: false })
-await app.register(websocketPlugin)
+await app.register(websocketPlugin, { options: { maxPayload: 4 * 1024 * 1024 } })
 
 const sessionSockets = new Map<string, Set<WebSocket>>()
 
@@ -197,6 +197,7 @@ app.post<{
 }>(
   '/api/auth/setup',
   {
+    bodyLimit: 4 * 1024,
     preHandler: requireSameOrigin,
     config: { rateLimit: { max: 3, timeWindow: '15 minutes' } },
   },
@@ -233,6 +234,7 @@ app.post<{
 }>(
   '/api/auth/login',
   {
+    bodyLimit: 4 * 1024,
     preHandler: requireSameOrigin,
     config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
   },
@@ -266,6 +268,7 @@ app.post<{
 }>(
   '/api/auth/register',
   {
+    bodyLimit: 4 * 1024,
     preHandler: requireSameOrigin,
     config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
   },
@@ -297,7 +300,7 @@ app.post<{
   }
 )
 
-app.post('/api/auth/logout', { preHandler: requireSameOrigin }, async (request, reply) => {
+app.post('/api/auth/logout', { bodyLimit: 1024, preHandler: requireSameOrigin }, async (request, reply) => {
   const token = getSessionToken(request)
   closeSessionSockets(token)
   auth.revokeSession(token)
