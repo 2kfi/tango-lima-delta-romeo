@@ -38,15 +38,22 @@ The account or token needs permission to read the package.
 ## The browser cannot sign in over HTTP
 
 If `COOKIE_SECURE=true`, browsers only send the session cookie over HTTPS.
-Use HTTPS for a public deployment. For a temporary trusted private-network
-test over HTTP, set `COOKIE_SECURE=false` in `.env` and recreate the service:
+A common symptom is that setup or login returns `201`/`200`, but the next
+requests to `/api/files`, `/api/boards`, or `/api/config` return `401`. The
+browser rejected the Secure cookie because the app was opened over plain HTTP.
+
+For direct access over a trusted private LAN (for example,
+`http://10.1.1.180:3000`), change the setting and recreate the container:
 
 ```bash
 cd ~/TLDR
-docker compose up -d
+sed -i 's/^COOKIE_SECURE=.*/COOKIE_SECURE=false/' .env
+docker compose up -d --force-recreate
 ```
 
-Do not use insecure cookies on a public deployment.
+Then reload the page and sign in again. Keep `COOKIE_SECURE=true` when the
+browser-facing URL uses HTTPS, including deployments behind a TLS-terminating
+reverse proxy. Do not use insecure cookies on a public deployment.
 
 ## The setup screen says the token is missing or invalid
 
