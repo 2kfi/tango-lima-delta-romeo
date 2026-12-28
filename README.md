@@ -24,6 +24,7 @@ extension points are added on top of that starter.
 - One SQLite-backed document room per board ID.
 - Images and other uploaded assets stored on the server's data volume.
 - A workspace overview that discovers boards from persistent SQLite files, with multiple boards in the same shared project.
+- A per-board, client-side canvas background switch for plain white, zoom-aware dots, and grid patterns; preferences stay in the browser.
 - A VS Code-style project explorer with nested folders, file uploads, folder creation, deletion, and drag-to-canvas support.
 - A Markdown editor/preview and a CodeMirror text editor with lazy-loaded syntax support for JavaScript/Node, Python, Rust, and many other languages.
 - Project files stored on the server in the Docker data volume and shared by authenticated workspace users.
