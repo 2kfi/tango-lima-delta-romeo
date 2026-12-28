@@ -2,7 +2,7 @@ import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import websocketPlugin from '@fastify/websocket'
 import { createWriteStream, existsSync } from 'node:fs'
-import { mkdir, readFile, rm } from 'node:fs/promises'
+import { mkdir, readFile, readdir, rm, stat } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -13,6 +13,7 @@ const HOST = process.env.HOST ?? '0.0.0.0'
 const PORT = Number(process.env.PORT ?? 3000)
 const DATA_DIR = resolve(process.env.DATA_DIR ?? './data')
 const ASSET_DIR = join(DATA_DIR, 'assets')
+const ROOMS_DIR = join(DATA_DIR, 'rooms')
 const MAX_ASSET_BYTES = 25 * 1024 * 1024
 
 const MIME_TYPES: Record<string, string> = {
@@ -36,6 +37,7 @@ const app = Fastify({
 })
 
 await mkdir(ASSET_DIR, { recursive: true })
+await mkdir(ROOMS_DIR, { recursive: true })
 await app.register(websocketPlugin)
 
 // Uploaded files are streamed directly to disk instead of being buffered in memory.
@@ -48,6 +50,39 @@ app.get('/healthz', async () => ({ status: 'ok' }))
 app.get('/api/config', async () => ({
   licenseKey: process.env.TLDRAW_LICENSE_KEY ?? '',
 }))
+
+// Boards are discovered from the durable SQLite room files. Reading the WAL file
+// timestamp as well keeps the "last edited" indicator accurate before checkpoints.
+app.get('/api/boards', async () => {
+  const entries = await readdir(ROOMS_DIR, { withFileTypes: true })
+  const boards = await Promise.all(
+    entries
+      .filter((entry) => entry.isFile() && entry.name.endsWith('.sqlite'))
+      .map(async (entry) => {
+        const id = entry.name.slice(0, -'.sqlite'.length)
+        if (!/^[a-zA-Z0-9_-]{1,80}$/.test(id)) return null
+
+        const databasePath = join(ROOMS_DIR, entry.name)
+        let updatedAt = (await stat(databasePath)).mtimeMs
+
+        try {
+          updatedAt = Math.max(updatedAt, (await stat(`${databasePath}-wal`)).mtimeMs)
+        } catch {
+          // No WAL file is expected when SQLite has checkpointed its latest changes.
+        }
+
+        return {
+          id,
+          name: `Board ${id.slice(0, 6)}`,
+          updatedAt: new Date(updatedAt).toISOString(),
+        }
+      })
+  )
+
+  return boards
+    .filter((board): board is NonNullable<typeof board> => board !== null)
+    .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+})
 
 app.get<{
   Params: { roomId: string }
