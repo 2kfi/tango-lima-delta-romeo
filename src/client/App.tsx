@@ -11,7 +11,7 @@ function getRoomId(): string {
     return current
   }
 
-  const roomId = crypto.randomUUID()
+  const roomId = uniqueId()
   url.searchParams.set('room', roomId)
   window.history.replaceState(null, '', url.toString())
   return roomId
@@ -112,16 +112,12 @@ export default function App() {
 
   const createBoard = useCallback(() => {
     const url = new URL(window.location.href)
-    url.searchParams.set('room', crypto.randomUUID())
+    url.searchParams.set('room', uniqueId())
     window.location.assign(url.toString())
   }, [])
 
   if (licenseKey === null) {
     return <main className="loading-screen">Starting your board…</main>
-  }
-
-  if (!licenseKey && import.meta.env.PROD) {
-    return <LicenseSetup />
   }
 
   if (configFailed && import.meta.env.PROD) {
@@ -133,6 +129,10 @@ export default function App() {
         </section>
       </main>
     )
+  }
+
+  if (!licenseKey && import.meta.env.PROD) {
+    return <LicenseSetup />
   }
 
   return (
