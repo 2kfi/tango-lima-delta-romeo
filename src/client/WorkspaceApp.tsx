@@ -1009,102 +1009,31 @@ function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
 }
 
 function WorkspaceDock({
-  tab,
-  onTabChange,
-  onClose,
   roomId,
   username,
-  files,
-  filesLoading,
-  filesError,
-  onRefreshFiles,
-  selectedFile,
-  activeDirectory,
-  onSelectFile,
-  onDirectoryChange,
-  onUpload,
-  onCreateFile,
-  onCreateFolder,
-  onDeleteFile,
+  onClose,
 }: {
-  tab: 'chat' | 'files'
-  onTabChange: (tab: 'chat' | 'files') => void
-  onClose: () => void
   roomId: string
   username: string
-  files: ProjectFile[]
-  filesLoading: boolean
-  filesError: string
-  onRefreshFiles: () => void
-  selectedFile: string | null
-  activeDirectory: string
-  onSelectFile: (path: string) => void
-  onDirectoryChange: (path: string) => void
-  onUpload: (files: FileList | File[], directory: string) => void
-  onCreateFile: () => void
-  onCreateFolder: () => void
-  onDeleteFile: (path: string) => void
+  onClose: () => void
 }) {
   return (
-    <aside className="workspace-dock" aria-label="Workspace tools">
+    <aside className="workspace-dock" aria-label="Board chat">
       <header className="dock-heading">
         <div>
-          <p className="eyebrow">SHARED SPACE</p>
-          <strong>Team workspace</strong>
+          <p className="eyebrow">CONVERSATION</p>
+          <strong>Team chat</strong>
         </div>
-        <button type="button" className="dock-close" aria-label="Close panel" onClick={onClose}>×</button>
+        <button type="button" className="dock-close" aria-label="Close chat" onClick={onClose}>×</button>
       </header>
-      <div className="dock-tabs" role="tablist" aria-label="Workspace tools">
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'chat'}
-          className={tab === 'chat' ? 'is-active' : ''}
-          onClick={() => onTabChange('chat')}
-        >
-          <span aria-hidden="true">◌</span> Chat
-        </button>
-        <button
-          type="button"
-          role="tab"
-          aria-selected={tab === 'files'}
-          className={tab === 'files' ? 'is-active' : ''}
-          onClick={() => onTabChange('files')}
-        >
-          <span aria-hidden="true">▤</span> Files
-          <small>{files.filter((file) => !file.isDirectory).length}</small>
-        </button>
-      </div>
-      <div className="dock-panel-content">
-        {tab === 'chat' ? (
-          <ChatPanel roomId={roomId} username={username} />
-        ) : filesLoading && files.length === 0 ? (
-          <div className="explorer-loading">Loading files…</div>
-        ) : filesError ? (
-          <div className="explorer-load-error">
-            <p>{filesError}</p>
-            <button type="button" onClick={onRefreshFiles}>Retry</button>
-          </div>
-        ) : (
-          <FileExplorer
-            files={files}
-            selectedPath={selectedFile}
-            activeDirectory={activeDirectory}
-            onSelect={onSelectFile}
-            onDirectoryChange={onDirectoryChange}
-            onUpload={onUpload}
-            onCreateFile={onCreateFile}
-            onCreateFolder={onCreateFolder}
-            onDelete={onDeleteFile}
-          />
-        )}
-      </div>
+      <ChatPanel roomId={roomId} username={username} />
     </aside>
   )
 }
 
 function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
   const roomId = getRoomId()
+  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1021px)').matches)
   const [files, setFiles] = useState<ProjectFile[]>([])
   const [boards, setBoards] = useState<SavedBoard[]>([])
   const [filesLoading, setFilesLoading] = useState(true)
@@ -1208,8 +1137,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       if (!response.ok) throw new Error('Unable to create the file.')
       await refreshFiles()
       setSelectedFile(path)
-      setDockTab('files')
-      setDockOpen(true)
+      setExplorerOpen(true)
     } catch (cause) {
       showNotice(cause instanceof Error ? cause.message : 'Unable to create the file.')
     }
@@ -1229,8 +1157,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       if (!response.ok) throw new Error(data.error || 'Unable to create the folder.')
       await refreshFiles()
       setActiveDirectory(path)
-      setDockTab('files')
-      setDockOpen(true)
+      setExplorerOpen(true)
     } catch (cause) {
       showNotice(cause instanceof Error ? cause.message : 'Unable to create the folder.')
     }
@@ -1271,13 +1198,13 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const openFile = useCallback((path: string) => {
     setSelectedFile(path)
     setActiveDirectory(fileParent(path))
-    setDockTab('files')
-    if (window.matchMedia('(max-width: 1020px)').matches) setDockOpen(false)
+    if (window.matchMedia('(max-width: 1020px)').matches) setExplorerOpen(false)
   }, [])
 
   return (
     <main className={'workspace-shell' + (dockOpen ? ' is-dock-open' : ' is-dock-closed')}>
-      <aside className="workspace-sidebar" aria-label="Workspace navigation">
+      {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file browser" onClick={() => setExplorerOpen(false)} />}
+      <aside className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and files">
         <div className="sidebar-brand">
           <span className="brand-mark">TLD</span>
           <span>Tango Lima Delta Romeo</span>
@@ -1286,10 +1213,10 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           <button type="button" className="sidebar-nav-item" onClick={returnToBoards}>
             <span aria-hidden="true">▦</span> All boards
           </button>
-          <button type="button" className="sidebar-nav-item" onClick={() => { setDockTab('files'); setDockOpen(true) }}>
+          <button type="button" className="sidebar-nav-item" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>
             <span aria-hidden="true">▤</span> Project files
           </button>
-          <button type="button" className="sidebar-nav-item" onClick={() => { setDockTab('chat'); setDockOpen(true) }}>
+          <button type="button" className="sidebar-nav-item" onClick={() => { setExplorerOpen(false); setDockOpen(true) }}>
             <span aria-hidden="true">◌</span> Team chat
           </button>
         </nav>
@@ -1321,6 +1248,26 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             </div>
           )}
         </div>
+        {filesLoading && files.length === 0 ? (
+          <div className="explorer-loading">Loading files…</div>
+        ) : filesError ? (
+          <div className="explorer-load-error">
+            <p>{filesError}</p>
+            <button type="button" onClick={() => void refreshFiles()}>Retry</button>
+          </div>
+        ) : (
+          <FileExplorer
+            files={files}
+            selectedPath={selectedFile}
+            activeDirectory={activeDirectory}
+            onSelect={openFile}
+            onDirectoryChange={setActiveDirectory}
+            onUpload={(incoming, directory) => void uploadFiles(incoming, directory)}
+            onCreateFile={() => void createFile()}
+            onCreateFolder={() => void createFolder()}
+            onDelete={(path) => void deleteFile(path)}
+          />
+        )}
         <div className="sidebar-user">
           <span className="user-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
           <span className="sidebar-username">{user.username}</span>
@@ -1330,7 +1277,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
       <div className="workspace-main">
         <header className="workspace-topbar">
-          <button className="mobile-explorer-toggle" type="button" aria-label="Open chat and files panel" onClick={() => setDockOpen(true)}>☰</button>
+          <button className="mobile-explorer-toggle" type="button" aria-label="Open file browser" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>☰</button>
           <div className="workspace-breadcrumb">
             <span>Workspace</span>
             <span className="breadcrumb-separator">/</span>
@@ -1339,8 +1286,8 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           <div className="workspace-topbar-actions">
             {roomId && <button className="workspace-quiet-button" type="button" onClick={returnToBoards}>All boards</button>}
             {!roomId && selectedFile && <button className="workspace-quiet-button mobile-back-to-boards" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
-            <button className="workspace-quiet-button workspace-panel-toggle" type="button" onClick={() => setDockOpen((value) => !value)}>
-              {dockOpen ? 'Hide panel' : 'Chat & files'}
+            <button className="workspace-quiet-button workspace-panel-toggle mobile-chat-toggle" type="button" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
+              {dockOpen ? 'Hide chat' : 'Chat'}
             </button>
             <button className="workspace-quiet-button mobile-account-action" type="button" onClick={() => void handleLogout()}>Sign out</button>
             <button className="workspace-primary-button topbar-new-board" type="button" onClick={createBoard}>＋ New board</button>
@@ -1365,25 +1312,11 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         </div>
       </div>
 
-      {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close workspace panel" onClick={() => setDockOpen(false)} />}
+      {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
       <WorkspaceDock
-        tab={dockTab}
-        onTabChange={setDockTab}
-        onClose={() => setDockOpen(false)}
         roomId={roomId ?? 'workspace'}
         username={user.username}
-        files={files}
-        filesLoading={filesLoading}
-        filesError={filesError}
-        onRefreshFiles={() => void refreshFiles()}
-        selectedFile={selectedFile}
-        activeDirectory={activeDirectory}
-        onSelectFile={openFile}
-        onDirectoryChange={setActiveDirectory}
-        onUpload={(incoming, directory) => void uploadFiles(incoming, directory)}
-        onCreateFile={() => void createFile()}
-        onCreateFolder={() => void createFolder()}
-        onDeleteFile={(path) => void deleteFile(path)}
+        onClose={() => setDockOpen(false)}
       />
       {notice && <div className="workspace-toast" role="status">{notice}</div>}
     </main>
