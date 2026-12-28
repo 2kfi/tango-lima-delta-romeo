@@ -1523,7 +1523,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       }
 
       if (event.defaultPrevented || isTextEntry(event.target)) return
-      if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey) return
+      if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey || event.getModifierState('AltGraph')) return
 
       switch (event.key.toLowerCase()) {
         case 'n':
