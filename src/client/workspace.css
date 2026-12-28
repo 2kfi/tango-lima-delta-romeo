@@ -2361,3 +2361,248 @@ button {
     transition: none;
   }
 }
+
+
+/* Keep files and chat visible as two independent side panels on wide screens. */
+.workspace-shell {
+  grid-template-columns: 254px minmax(0, 1fr) 336px;
+}
+
+.workspace-shell.is-dock-closed {
+  grid-template-columns: 254px minmax(0, 1fr) 0;
+}
+
+.workspace-sidebar {
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  overflow: hidden;
+  background: #fffefa;
+}
+
+.sidebar-board-section {
+  flex: 0 0 auto;
+  max-height: min(32vh, 220px);
+  padding-block: 12px;
+  overflow: hidden;
+}
+
+.sidebar-board-list {
+  max-height: 160px;
+  overflow: auto;
+}
+
+.workspace-sidebar > .project-explorer {
+  min-height: 0;
+  flex: 1;
+  border-top: 1px solid #efede6;
+}
+
+.workspace-sidebar > .explorer-loading,
+.workspace-sidebar > .explorer-load-error {
+  min-height: 120px;
+  flex: 1;
+  padding: 18px 16px;
+}
+
+.workspace-dock {
+  grid-template-rows: auto minmax(0, 1fr);
+}
+
+.workspace-dock .chat-panel {
+  min-height: 0;
+}
+
+.dock-tabs,
+.dock-panel-content {
+  display: none;
+}
+
+.workspace-panel-toggle {
+  display: inline-flex;
+}
+
+.workspace-backdrop {
+  display: none;
+}
+
+@media (max-width: 1200px) and (min-width: 1021px) {
+  .workspace-shell {
+    grid-template-columns: 224px minmax(0, 1fr) 300px;
+  }
+
+  .workspace-shell.is-dock-closed {
+    grid-template-columns: 224px minmax(0, 1fr) 0;
+  }
+
+  .sidebar-brand {
+    padding-inline: 13px;
+    font-size: 0.67rem;
+  }
+}
+
+@media (max-width: 1020px) {
+  .workspace-shell,
+  .workspace-shell.is-dock-closed {
+    display: block;
+  }
+
+  .workspace-sidebar {
+    position: fixed;
+    z-index: 44;
+    inset-block: 58px 0;
+    inset-inline-start: 0;
+    display: flex;
+    width: min(340px, 88vw);
+    height: calc(100dvh - 58px);
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+    box-shadow: 12px 0 36px rgb(39 42 35 / 12%);
+  }
+
+  .workspace-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .workspace-backdrop {
+    position: fixed;
+    z-index: 43;
+    inset: 58px 0 0;
+    display: block;
+    border: 0;
+    background: rgb(39 42 35 / 25%);
+  }
+
+  .workspace-main {
+    width: 100%;
+    height: 100dvh;
+    grid-template-rows: 58px minmax(0, 1fr);
+  }
+
+  .workspace-topbar {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .mobile-explorer-toggle {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    place-items: center;
+    border: 1px solid #e7e5dc;
+    border-radius: 9px;
+    background: #fffefa;
+    color: #53594e;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  .workspace-dock,
+  .workspace-shell.is-dock-closed .workspace-dock {
+    position: fixed;
+    z-index: 42;
+    inset-block: 58px 0;
+    inset-inline-end: 0;
+    display: grid;
+    width: min(390px, 94vw);
+    border-inline-start: 1px solid #e8e5dd;
+    box-shadow: -16px 0 42px rgb(39 42 35 / 12%);
+    transform: translateX(105%);
+    transition: transform 180ms ease;
+  }
+
+  .workspace-shell.is-dock-open .workspace-dock {
+    transform: translateX(0);
+  }
+
+  .dock-close {
+    display: grid;
+  }
+
+  .workspace-dock-backdrop {
+    position: fixed;
+    z-index: 41;
+    inset: 58px 0 0;
+    display: block;
+    border: 0;
+    background: rgb(39 42 35 / 25%);
+  }
+
+  .workspace-panel-toggle {
+    display: inline-flex;
+  }
+
+  .workspace-topbar-actions {
+    gap: 5px;
+  }
+
+  .workspace-topbar .workspace-primary-button,
+  .workspace-topbar .workspace-quiet-button {
+    min-height: 38px;
+    padding-inline: 9px;
+    font-size: 0.67rem;
+  }
+
+  .workspace-breadcrumb {
+    flex: 1;
+    gap: 6px;
+    font-size: 0.67rem;
+  }
+
+  .workspace-breadcrumb strong {
+    font-size: 0.7rem;
+  }
+
+  .overview-view {
+    padding: 24px 18px 30px;
+  }
+}
+
+@media (max-width: 560px) {
+  .workspace-topbar {
+    padding-inline: 7px;
+  }
+
+  .workspace-breadcrumb > span:first-child,
+  .workspace-breadcrumb .breadcrumb-separator {
+    display: none;
+  }
+
+  .workspace-topbar-actions .workspace-quiet-button:not(.mobile-account-action):not(.mobile-back-to-boards):not(.mobile-chat-toggle) {
+    display: none;
+  }
+
+  .workspace-topbar .topbar-new-board {
+    min-height: 36px;
+    padding-inline: 8px;
+    font-size: 0.62rem;
+  }
+
+  .workspace-topbar .mobile-chat-toggle,
+  .workspace-topbar .mobile-back-to-boards {
+    min-height: 36px;
+    padding-inline: 8px;
+    font-size: 0.62rem;
+  }
+
+  .mobile-account-action {
+    display: none !important;
+  }
+
+  .workspace-dock,
+  .workspace-shell.is-dock-closed .workspace-dock {
+    width: min(100vw, 390px);
+  }
+
+  .chat-composer-footer span {
+    max-width: 160px;
+    line-height: 1.35;
+  }
+
+  .workspace-toast {
+    inset-inline: 10px;
+    max-width: none;
+    text-align: center;
+  }
+}
