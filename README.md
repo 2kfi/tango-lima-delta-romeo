@@ -78,12 +78,6 @@ see and edit all boards. Board URLs are not a separate access-control layer.
    the setup token and create the initial admin username/password. The setup
    token is checked only during first-admin creation.
 
-For a local source build, Compose builds the small production image:
-
-```sh
-docker compose up --build -d
-```
-
 To run the prebuilt image published by GitHub Actions instead:
 
 ```sh
