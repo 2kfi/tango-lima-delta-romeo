@@ -62,13 +62,14 @@ Use **New board** to create a separate room.
 
 ### Persistent data
 
-Docker Compose mounts `./data` into `/data` in the container:
+Compose creates a named Docker volume called `tldr-board-data` and mounts it
+at `/data`:
 
-- `data/rooms/` — SQLite database files for boards.
-- `data/assets/` — uploaded images and other board assets.
+- `/data/rooms/` — SQLite database files for boards.
+- `/data/assets/` — uploaded images and other board assets.
 
-Back up this directory to back up your boards and uploads. Do not remove the
-volume unless you intend to delete the stored data.
+Back up the `tldr-board-data` volume to back up your boards and uploads.
+Do not run `docker compose down -v` unless you intend to delete the stored data.
 
 ## Local development
 
@@ -115,9 +116,11 @@ license key. The key is supplied at runtime through `TLDRAW_LICENSE_KEY` and
 is exposed to the browser, as intended by tldraw's license-key design.
 
 See the official [tldraw license information](https://tldraw.dev/community/license)
-and [license-key documentation](https://tldraw.dev/sdk-features/license-key).
-Keep the SDK's required attribution/watermark visible unless your license
-explicitly permits removing it.
+and [license-key documentation](https://tldraw.dev/sdk-features/license).
+License keys are restricted to the hostnames encoded in the key, so request a key
+that matches the hostname you will use to open this self-hosted instance. Keep
+the SDK's required attribution/watermark visible unless your license explicitly
+permits removing it.
 
 ## Built with
 
