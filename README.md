@@ -90,6 +90,13 @@ browser-facing URL. For temporary testing on a trusted private LAN over plain
 HTTP only, set `COOKIE_SECURE=false`; do not expose that configuration to the
 public internet.
 
+When running behind a reverse proxy, set `TRUST_PROXY` to the proxy's exact
+source IP/CIDR (or a comma-separated list). For a reverse proxy on the same
+host, `TRUST_PROXY=loopback` is a common setup. Leave it blank for direct
+connections. Do not set it to `true` or trust networks that can also reach the
+app directly: Fastify uses the trusted forwarding chain to determine client IPs
+for rate limiting and the effective host/protocol.
+
 ### Persistent data
 
 Compose creates a named Docker volume called `tldr-board-data` and mounts it
