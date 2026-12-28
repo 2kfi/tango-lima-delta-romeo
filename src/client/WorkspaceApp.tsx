@@ -29,6 +29,7 @@ type ProjectFile = {
 
 type CanvasBackgroundMode = 'plain' | 'dots' | 'grid'
 type ChatMessage = { id: number; roomId: string; username: string; content: string; createdAt: string }
+type BoardFileInsertHandler = (path: string) => void
 
 const CanvasBackgroundContext = createContext<CanvasBackgroundMode>('plain')
 const CANVAS_BACKGROUND_STORAGE_KEY = 'tldr:canvas-background:'
@@ -377,6 +378,7 @@ function FileExplorer({
   onCreateFile,
   onCreateFolder,
   onDelete,
+  onAddToBoard,
 }: {
   files: ProjectFile[]
   selectedPath: string | null
@@ -387,6 +389,7 @@ function FileExplorer({
   onCreateFile: () => void
   onCreateFolder: () => void
   onDelete: (path: string) => void
+  onAddToBoard?: (path: string) => void
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['']))
   const inputRef = useRef<HTMLInputElement>(null)
@@ -447,6 +450,17 @@ function FileExplorer({
               </span>
               <span className="explorer-entry-name">{file.name}</span>
             </button>
+            {!file.isDirectory && onAddToBoard && (
+              <button
+                className="explorer-add-to-board"
+                type="button"
+                aria-label={'Add ' + file.name + ' to board'}
+                title="Add to board"
+                onClick={(event) => { event.stopPropagation(); onAddToBoard(file.path) }}
+              >
+                ＋
+              </button>
+            )}
             <button
               className="explorer-delete"
               type="button"
@@ -741,9 +755,11 @@ const WORKSHOP_TEMPLATES: Record<WorkshopTemplateId, {
 function BoardEditor({
   roomId,
   onCopyLink,
+  onInsertFileReady,
 }: {
   roomId: string
   onCopyLink: () => void
+  onInsertFileReady: (handler: BoardFileInsertHandler | null) => void
 }) {
   const store = useSync({
     uri: window.location.origin + '/connect/' + roomId,
@@ -942,6 +958,45 @@ function BoardEditor({
       }
     })()
   }, [])
+  const addProjectFileToCanvas = useCallback(async (path: string) => {
+    const editor = editorRef.current
+    if (!editor) {
+      setDropError('The board is still starting. Try again in a moment.')
+      return
+    }
+
+    const bounds = stageRef.current?.getBoundingClientRect()
+    const screenPoint = bounds
+      ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+    const point = editor.screenToPage(screenPoint)
+
+    try {
+      const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
+      if (!response.ok) throw new Error('Unable to load the project file.')
+      const blob = await response.blob()
+      const fileName = path.split('/').at(-1) ?? 'project-file'
+      const extension = fileExtension(path)
+      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov'].includes(extension)) {
+        const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
+        await editor.putExternalContent({ type: 'files', files: [file], point })
+      } else if (isTextFile(path)) {
+        const text = await blob.text()
+        await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + text, point })
+      } else {
+        await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point })
+      }
+      setDropError('')
+    } catch (cause) {
+      setDropError(cause instanceof Error ? cause.message : 'Unable to add this file to the board.')
+    }
+  }, [])
+
+  useEffect(() => {
+    onInsertFileReady((path) => { void addProjectFileToCanvas(path) })
+    return () => onInsertFileReady(null)
+  }, [addProjectFileToCanvas, onInsertFileReady])
+
 
   if (licenseKey === null) return <div className="canvas-loading">Starting your board…</div>
   if (configFailed && import.meta.env.PROD) {
@@ -1253,6 +1308,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [activeDirectory, setActiveDirectory] = useState('')
   const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
   const [notice, setNotice] = useState('')
+  const fileInsertHandler = useRef<BoardFileInsertHandler | null>(null)
 
   const refreshFiles = useCallback(async () => {
     setFilesLoading(true)
@@ -1292,6 +1348,20 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     setNotice(message)
     window.setTimeout(() => setNotice(''), 2600)
   }, [])
+
+  const registerFileInsertHandler = useCallback((handler: BoardFileInsertHandler | null) => {
+    fileInsertHandler.current = handler
+  }, [])
+
+  const addFileToBoard = useCallback((path: string) => {
+    if (!fileInsertHandler.current) {
+      showNotice('Open a board before adding files to the canvas.')
+      return
+    }
+    fileInsertHandler.current(path)
+    setExplorerOpen(false)
+    showNotice('Adding ' + (path.split('/').at(-1) ?? 'file') + ' to the board')
+  }, [showNotice])
 
   const uploadFiles = useCallback(async (incoming: FileList | File[], directory: string) => {
     const uploaded: string[] = []
@@ -1474,6 +1544,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             onCreateFile={() => void createFile()}
             onCreateFolder={() => void createFolder()}
             onDelete={(path) => void deleteFile(path)}
+            onAddToBoard={roomId ? addFileToBoard : undefined}
           />
         )}
         <div className="sidebar-user">
@@ -1504,7 +1575,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
         <div className="workspace-content">
           {roomId ? (
-            <BoardEditor roomId={roomId} onCopyLink={copyBoardLink} />
+            <BoardEditor roomId={roomId} onCopyLink={copyBoardLink} onInsertFileReady={registerFileInsertHandler} />
           ) : selectedFile ? (
             <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
           ) : (
