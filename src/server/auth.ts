@@ -95,6 +95,7 @@ export function createAuthStore(dataDirectory: string) {
     CREATE INDEX IF NOT EXISTS sessions_user_id_idx ON sessions(user_id);
     CREATE INDEX IF NOT EXISTS sessions_expires_at_idx ON sessions(expires_at);
   `)
+  db.prepare('DELETE FROM sessions WHERE expires_at <= ?').run(Date.now())
 
   const insertUser = db.prepare(
     'INSERT INTO users (id, username, password_hash, salt, role, created_at) VALUES (?, ?, ?, ?, ?, ?)'
@@ -186,7 +187,7 @@ export function createAuthStore(dataDirectory: string) {
     return token
   }
 
-  function getSessionUser(token: string | undefined): AuthUser | null {
+  function getSession(token: string | undefined): { user: AuthUser; expiresAt: number } | null {
     if (!token || token.length > 128) return null
 
     const tokenHash = hashSessionToken(token)
@@ -203,7 +204,14 @@ export function createAuthStore(dataDirectory: string) {
       return null
     }
 
-    return { id: row.id, username: row.username, role: row.role }
+    return {
+      user: { id: row.id, username: row.username, role: row.role },
+      expiresAt: row.expires_at,
+    }
+  }
+
+  function getSessionUser(token: string | undefined): AuthUser | null {
+    return getSession(token)?.user ?? null
   }
 
   function revokeSession(token: string | undefined): void {
@@ -218,6 +226,7 @@ export function createAuthStore(dataDirectory: string) {
     verifyCredentials,
     createSession,
     getSessionUser,
+    getSession,
     revokeSession,
   }
 }
