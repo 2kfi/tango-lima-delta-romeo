@@ -127,7 +127,7 @@ if [[ "$KEEP_ENV" != true ]]; then
     ask "Host port" "3000" HOST_PORT
   done
 
-  if ask_yes_no "Will this instance be accessed through HTTPS (recommended)?" "y"; then
+  if ask_yes_no "Is the browser-facing URL already served over HTTPS (for example, through a reverse proxy)?" "n"; then
     COOKIE_SECURE="true"
   else
     COOKIE_SECURE="false"
