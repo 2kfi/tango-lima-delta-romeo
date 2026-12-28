@@ -1,7 +1,7 @@
 import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import websocketPlugin from '@fastify/websocket'
-import { createWriteStream } from 'node:fs'
+import { createWriteStream, existsSync } from 'node:fs'
 import { mkdir, readFile, rm } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
 import { Transform } from 'node:stream'
@@ -147,14 +147,14 @@ app.get<{ Params: { assetId: string } }>('/uploads/:assetId', async (request, re
 
 // The frontend is built into /app/dist in the production Docker image.
 const distDirectory = resolve(process.cwd(), 'dist')
-try {
+if (existsSync(distDirectory)) {
   await app.register(fastifyStatic, {
     root: distDirectory,
     prefix: '/',
     index: ['index.html'],
   })
-} catch (error) {
-  app.log.warn({ error }, 'Frontend assets were not found; run the Vite dev server separately')
+} else {
+  app.log.info('No production frontend found; use the Vite dev server during development')
 }
 
 try {
