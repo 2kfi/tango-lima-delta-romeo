@@ -1,22 +1,34 @@
 # syntax=docker/dockerfile:1
 
-FROM node:26-bookworm-slim
-
-ENV NODE_ENV=production \
-    PORT=3000
+FROM node:26-bookworm-slim AS build
 
 WORKDIR /app
 
-# Copy dependency manifests first to improve build caching.
-COPY --chown=node:node package*.json ./
+COPY package*.json ./
+RUN npm install
 
-# Use the lockfile when available for reproducible installs.
+COPY . .
+RUN npm run build && npm prune --omit=dev && npm cache clean --force
+
+FROM node:26-bookworm-slim AS runtime
+
+ENV NODE_ENV=production \
+    HOST=0.0.0.0 \
+    PORT=3000 \
+    DATA_DIR=/data
+
+WORKDIR /app
+
+COPY --from=build --chown=node:node /app/package.json ./package.json
+COPY --from=build --chown=node:node /app/node_modules ./node_modules
+COPY --from=build --chown=node:node /app/dist ./dist
+COPY --from=build --chown=node:node /app/dist-server ./dist-server
+
+RUN mkdir -p /data && chown node:node /data
+
 USER node
-RUN if [ -f package-lock.json ]; then npm ci --omit=dev; else npm install --omit=dev; fi
-
-# Copy the application source.
-COPY --chown=node:node . .
 
 EXPOSE 3000
+VOLUME ["/data"]
 
-CMD ["npm", "start"]
+CMD ["node", "dist-server/index.js"]
