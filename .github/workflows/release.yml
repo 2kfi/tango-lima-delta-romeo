@@ -20,6 +20,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
 
@@ -42,7 +45,7 @@ jobs:
             echo "tags<<EOF"
             echo "$image:sha-${GITHUB_SHA::12}"
             echo "$image:${GITHUB_REF_NAME}"
-            if [[ "$GITHUB_REF" == "refs/heads/main" || "$GITHUB_REF_TYPE" == "tag" ]]; then
+            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
               echo "$image:latest"
             fi
             echo "EOF"

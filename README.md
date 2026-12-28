@@ -147,8 +147,8 @@ requests to `main`.
 
 The container release workflow publishes
 `ghcr.io/2kfi/tango-lima-delta-romeo` on pushes to `main` and version tags
-(`v*`). It publishes `latest`, the Git ref name, and an immutable short-SHA
-tag. The image contains only the Node.js runtime, server dependencies, and
+(`v*`). It publishes `latest` for `main`, the version tag for `v*` releases, and
+an immutable short-SHA tag. The image contains only the Node.js runtime, server dependencies, and
 compiled application; build tools and browser-only packages are pruned from
 the final stage.
 
