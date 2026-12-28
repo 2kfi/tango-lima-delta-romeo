@@ -1579,3 +1579,31 @@ button {
     gap: 0;
   }
 }
+
+
+/* A small disclosure for the loopback-only, keyless tldraw preview. */
+.canvas-license-note {
+  position: absolute;
+  z-index: 1000;
+  inset-inline-start: 12px;
+  inset-block-end: 12px;
+  max-width: min(420px, calc(100% - 24px));
+  padding: 8px 11px;
+  border: 1px solid #e7e7e1;
+  border-radius: 9px;
+  background: rgb(255 255 255 / 94%);
+  color: #62665d;
+  box-shadow: 0 2px 9px rgb(0 0 0 / 6%);
+  font-size: 0.68rem;
+  line-height: 1.45;
+  pointer-events: none;
+}
+
+@media (max-width: 820px) {
+  .canvas-license-note {
+    inset-inline-start: 9px;
+    inset-block-end: max(9px, env(safe-area-inset-bottom));
+    max-width: calc(100% - 18px);
+    font-size: 0.65rem;
+  }
+}
