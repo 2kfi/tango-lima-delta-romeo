@@ -122,7 +122,7 @@ function getCurrentUser(request: FastifyRequest) {
 
 function hasSameOrigin(request: FastifyRequest): boolean {
   const origin = request.headers.origin
-  const host = request.headers.host
+  const host = request.host
 
   if (!origin || !host || origin === 'null') return false
 
