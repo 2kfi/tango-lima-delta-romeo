@@ -143,6 +143,16 @@ npm run build
 npm start
 ```
 
+## Preview without a license key
+
+For a local preview, open the app from the machine running your browser using
+`http://localhost:3000` (or `http://127.0.0.1:3000`). The canvas can run in
+tldraw's unlicensed development mode on loopback hosts.
+
+A LAN IP or public hostname is not a keyless preview. Production use away from
+loopback requires an active tldraw license key. See the
+[configuration guide](configuration.md#keyless-local-preview) for the boundary.
+
 ## First launch
 
 On first launch, the app shows the initial administrator setup screen.
