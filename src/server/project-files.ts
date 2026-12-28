@@ -109,14 +109,14 @@ export const projectFileRoutes: FastifyPluginAsync<ProjectFileOptions> = async (
   const filesRoot = resolve(join(options.dataDir, 'projects', 'default', 'files'))
   await mkdir(filesRoot, { recursive: true })
 
-  const requireAuth = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+  const requireAuth = async (request: FastifyRequest, reply: FastifyReply) => {
     if (!options.isAuthenticated(request)) {
-      reply.code(401).send({ error: 'Authentication required' })
+      return reply.code(401).send({ error: 'Authentication required' })
     }
   }
-  const requireSameOrigin = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+  const requireSameOrigin = async (request: FastifyRequest, reply: FastifyReply) => {
     if (!options.isSameOrigin(request)) {
-      reply.code(403).send({ error: 'Cross-origin request rejected' })
+      return reply.code(403).send({ error: 'Cross-origin request rejected' })
     }
   }
 
