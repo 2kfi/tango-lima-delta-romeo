@@ -23,14 +23,15 @@ extension points are added on top of that starter.
 - Real-time collaboration, live cursors, and presence through `@tldraw/sync`.
 - One SQLite-backed document room per board ID.
 - Images and other uploaded assets stored on the server's data volume.
-- Shareable board URLs and a lightweight new-board action.
+- A Saved Boards home screen that discovers boards from persistent SQLite files.
+- Shareable board URLs, board reopening, and a lightweight new-board action.
 - A compile-time plugin registry for custom tools, shapes, bindings, assets,
   UI components, and editor lifecycle hooks.
 - A single Node.js 26 service; no Redis, PostgreSQL, or external object store.
 
 This is the canvas/workspace foundation, not a complete copy of every hosted
 tldraw.com service. It does not include accounts, organization management,
-board discovery/search, per-user permissions, version history, or an admin UI.
+board search, per-user permissions, version history, or an admin UI.
 Rooms are currently accessible to anyone who has the board URL.
 
 ## Run with Docker
@@ -56,9 +57,10 @@ Rooms are currently accessible to anyone who has the board URL.
 
 4. Open [http://localhost:3000](http://localhost:3000).
 
-The app creates a new random room ID the first time you open it and adds it to
-the URL as `?room=...`. Use **Copy board link** to invite others to that room.
-Use **New board** to create a separate room.
+Open the home page to see your **Saved boards**. Select a board to reopen it,
+or use **New board** to create a separate room. Each board gets a shareable URL;
+use **Copy board link** inside the editor to invite others. The board remains in
+the Saved boards list after everyone disconnects and after the container restarts.
 
 ### Persistent data
 
@@ -69,7 +71,9 @@ at `/data`:
 - `/data/assets/` — uploaded images and other board assets.
 
 Back up the `tldr-board-data` volume to back up your boards and uploads.
-Do not run `docker compose down -v` unless you intend to delete the stored data.
+A normal `docker compose down` keeps this volume. Do not run
+`docker compose down -v` or delete the volume unless you intend to delete all
+stored boards and uploaded files.
 
 ## Local development
 
