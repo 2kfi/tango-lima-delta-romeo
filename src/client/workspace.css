@@ -2324,7 +2324,7 @@ button {
     display: none;
   }
 
-  .workspace-topbar-actions .workspace-quiet-button:not(.mobile-account-action) {
+  .workspace-topbar-actions .workspace-quiet-button:not(.mobile-account-action):not(.mobile-back-to-boards) {
     display: none;
   }
 
