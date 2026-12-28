@@ -40,6 +40,22 @@ The installer creates a private `.env` for you and generates the setup token
 automatically. If you edit the file manually, make sure `SETUP_TOKEN` is
 at least 32 characters long.
 
+## Keyless development mode
+
+tldraw's SDK treats **any non-HTTPS browser origin as development**, so a
+keyless development session works from a private LAN URL such as
+`http://10.1.1.180:3000`, as well as `http://localhost:3000`. HTTPS on a
+loopback hostname is also treated as development.
+
+This is useful for local and team testing. It does not make an HTTP deployment
+a secure production deployment: use HTTPS for public access, and configure a
+valid tldraw trial, hobby, or commercial key for HTTPS on a non-loopback
+hostname. The app follows tldraw's documented environment detection rather
+than offering a separate license bypass.
+
+See the official [tldraw license terms](https://tldraw.dev/community/license)
+and [license-key documentation](https://tldraw.dev/sdk-features/license-key).
+
 ## License key and hostname
 
 The tldraw key must match the hostname used in the browser. A key for

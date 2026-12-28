@@ -8,6 +8,7 @@ import { languages } from '@codemirror/language-data'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { getPluginProps, mountPlugins } from '../plugins/registry'
+import { isTldrawDevelopmentContext } from './license-mode'
 
 type AuthUser = { id: string; username: string; role: 'admin' | 'member' }
 type AuthStatus = {
@@ -222,7 +223,19 @@ function AuthScreen({
       })
       const data = (await response.json().catch(() => ({}))) as { user?: AuthUser; error?: string }
       if (!response.ok || !data.user) throw new Error(data.error || 'Unable to authenticate.')
-      onAuthenticated(data.user)
+
+      // Do not trust a successful login response alone: the browser may have
+      // rejected the Secure cookie when this instance is opened over plain HTTP.
+      const sessionResponse = await fetch('/api/auth/status', { cache: 'no-store' })
+      const session = (await sessionResponse.json().catch(() => ({}))) as AuthStatus
+      if (!sessionResponse.ok || !session.authenticated || !session.user) {
+        throw new Error(
+          'The server accepted your credentials, but the browser did not keep the session cookie. ' +
+          'For direct private-network HTTP access, set COOKIE_SECURE=false in ~/TLDR/.env and recreate the container. ' +
+          'Keep COOKIE_SECURE=true when the browser-facing URL uses HTTPS.'
+        )
+      }
+      onAuthenticated(session.user)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to authenticate.')
     } finally {
@@ -785,8 +798,14 @@ function BoardEditor({
   if (configFailed && import.meta.env.PROD) {
     return <div className="canvas-state"><h2>Server configuration unavailable</h2><p>Check that the Node server is running, then reload this page.</p></div>
   }
-  if (!licenseKey && import.meta.env.PROD) {
-    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the tldraw license information</a></div>
+  // Match tldraw's own development-mode detection: HTTP origins are treated
+  // as development (including private LAN URLs); HTTPS requires a key unless
+  // the browser is using a loopback hostname.
+  const keylessDevelopmentMode =
+    !licenseKey &&
+    isTldrawDevelopmentContext(window.location.protocol, window.location.hostname)
+  if (!licenseKey && import.meta.env.PROD && !keylessDevelopmentMode) {
+    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Production use over HTTPS on this hostname requires a valid tldraw license key. Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the tldraw license information</a></div>
   }
 
   return (
@@ -804,6 +823,11 @@ function BoardEditor({
       }}
       onDrop={handleCanvasDrop}
     >
+      {keylessDevelopmentMode && (
+        <div className="canvas-license-note" role="status">
+          Local preview · production deployments require a valid tldraw license key.
+        </div>
+      )}
       <CanvasBackgroundContext.Provider value={backgroundMode}>
         <Tldraw
           {...pluginProps}

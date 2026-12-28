@@ -35,6 +35,10 @@ deployment settings, generates your first-run setup token, downloads the
 production Compose file, then pulls and starts the app. Use the printed token
 to create the first administrator account.
 
+For direct access over a private LAN or `http://localhost:3000`, answer **No**
+to the HTTPS question. Answer **Yes** only when the URL you open in your browser
+is already served over HTTPS (usually through a reverse proxy).
+
 **Prefer to inspect before running?** Download the script, read it, then run it:
 
 ```bash
