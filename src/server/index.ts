@@ -147,6 +147,12 @@ async function requireAuth(request: FastifyRequest, reply: FastifyReply) {
   }
 }
 
+async function requireWebSocketAuth(request: FastifyRequest, reply: FastifyReply) {
+  if (!hasSameOrigin(request) || !auth.getSession(getSessionToken(request))) {
+    return reply.code(401).send({ error: 'Authentication required' })
+  }
+}
+
 function setSessionCookie(reply: FastifyReply, token: string) {
   reply.setCookie(SESSION_COOKIE_NAME, token, {
     path: '/',
@@ -349,7 +355,7 @@ app.get<{
   Querystring: { sessionId?: string }
 }>(
   '/connect/:roomId',
-  { websocket: true },
+  { websocket: true, preValidation: requireWebSocketAuth },
   (socket, request) => {
     const { roomId } = request.params
     const sessionId = request.query.sessionId
