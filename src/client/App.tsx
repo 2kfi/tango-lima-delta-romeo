@@ -1,7 +1,26 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type FormEvent,
+} from 'react'
 import { useSync } from '@tldraw/sync'
 import { Tldraw, uniqueId, type Editor, type TLAssetStore } from 'tldraw'
 import { getPluginProps, mountPlugins } from '../plugins/registry'
+
+type AuthUser = {
+  id: string
+  username: string
+  role: 'admin' | 'member'
+}
+
+type AuthStatus = {
+  setupRequired: boolean
+  authenticated: boolean
+  user: AuthUser | null
+  registrationEnabled: boolean
+}
 
 type SavedBoard = {
   id: string
@@ -9,10 +28,7 @@ type SavedBoard = {
   updatedAt: string
 }
 
-function getRoomId(): string | null {
-  const current = new URL(window.location.href).searchParams.get('room')
-  return current && /^[a-zA-Z0-9_-]{1,80}$/.test(current) ? current : null
-}
+type AuthMode = 'setup' | 'login' | 'register'
 
 function openBoard(roomId: string) {
   const url = new URL(window.location.href)
@@ -20,7 +36,202 @@ function openBoard(roomId: string) {
   window.location.assign(url.toString())
 }
 
-function BoardLibrary() {
+function AuthScreen({
+  status,
+  onAuthenticated,
+}: {
+  status: AuthStatus
+  onAuthenticated: () => Promise<void>
+}) {
+  const [mode, setMode] = useState<AuthMode>(status.setupRequired ? 'setup' : 'login')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [error, setError] = useState('')
+  const [submitting, setSubmitting] = useState(false)
+
+  const submit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    setError('')
+    setSubmitting(true)
+
+    const endpoint =
+      mode === 'setup'
+        ? '/api/auth/setup'
+        : mode === 'register'
+          ? '/api/auth/register'
+          : '/api/auth/login'
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      })
+
+      const result = (await response.json().catch(() => ({}))) as { error?: string }
+      if (!response.ok) {
+        throw new Error(result.error || 'Authentication failed. Please try again.')
+      }
+
+      await onAuthenticated()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Authentication failed.')
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  const title =
+    mode === 'setup'
+      ? 'Create your admin account'
+      : mode === 'register'
+        ? 'Create an account'
+        : 'Welcome back'
+
+  return (
+    <main className="auth-screen">
+      <section className="auth-card">
+        <div className="auth-brand">TLDR</div>
+        <h1>{title}</h1>
+        <p className="auth-description">
+          {mode === 'setup'
+            ? 'Set up the owner account for this self-hosted workspace.'
+            : mode === 'register'
+              ? 'Create an account to collaborate in this workspace.'
+              : 'Sign in to access your saved boards.'}
+        </p>
+
+        <form className="auth-form" onSubmit={(event) => void submit(event)}>
+          <label htmlFor="auth-username">Username</label>
+          <input
+            id="auth-username"
+            name="username"
+            type="text"
+            autoComplete="username"
+            autoCapitalize="none"
+            spellCheck={false}
+            minLength={3}
+            maxLength={32}
+            pattern="[A-Za-z0-9_.-]{3,32}"
+            required
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+            placeholder="your-username"
+          />
+
+          <label htmlFor="auth-password">Password</label>
+          <input
+            id="auth-password"
+            name="password"
+            type="password"
+            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
+            minLength={mode === 'login' ? 1 : 12}
+            maxLength={128}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+            placeholder={mode === 'login' ? 'Your password' : 'At least 12 characters'}
+          />
+
+          {mode !== 'login' && (
+            <p className="auth-hint">Use at least 12 characters. Passwords are stored as scrypt hashes.</p>
+          )}
+
+          {error && <p className="auth-error" role="alert">{error}</p>}
+
+          <button className="primary-button auth-submit" type="submit" disabled={submitting}>
+            {submitting
+              ? 'Please wait…'
+              : mode === 'setup'
+                ? 'Create admin account'
+                : mode === 'register'
+                  ? 'Create account'
+                  : 'Sign in'}
+          </button>
+        </form>
+
+        {status.registrationEnabled && !status.setupRequired && (
+          <div className="auth-switch">
+            {mode === 'register' ? 'Already have an account?' : 'New to this workspace?'}
+            <button
+              type="button"
+              onClick={() => {
+                setError('')
+                setMode(mode === 'register' ? 'login' : 'register')
+              }}
+            >
+              {mode === 'register' ? 'Sign in' : 'Create account'}
+            </button>
+          </div>
+        )}
+
+        <p className="auth-footnote">Self-hosted workspace · Your data stays on your server</p>
+      </section>
+    </main>
+  )
+}
+
+function AuthGate() {
+  const [status, setStatus] = useState<AuthStatus | null>(null)
+  const [loadError, setLoadError] = useState('')
+
+  const refresh = useCallback(async () => {
+    setLoadError('')
+    const response = await fetch('/api/auth/status', {
+      credentials: 'same-origin',
+      cache: 'no-store',
+    })
+    if (!response.ok) throw new Error('Unable to reach the authentication service.')
+    setStatus((await response.json()) as AuthStatus)
+  }, [])
+
+  useEffect(() => {
+    void refresh().catch((cause) => {
+      setLoadError(cause instanceof Error ? cause.message : 'Unable to load authentication status.')
+    })
+  }, [refresh])
+
+  const signOut = useCallback(async () => {
+    await fetch('/api/auth/logout', {
+      method: 'POST',
+      credentials: 'same-origin',
+    }).catch(() => undefined)
+    await refresh()
+  }, [refresh])
+
+  if (loadError) {
+    return (
+      <main className="setup-screen">
+        <section className="setup-card">
+          <h1>Workspace unavailable</h1>
+          <p>{loadError}</p>
+          <button className="primary-button" type="button" onClick={() => void refresh()}>
+            Try again
+          </button>
+        </section>
+      </main>
+    )
+  }
+
+  if (!status) {
+    return <main className="loading-screen">Loading workspace…</main>
+  }
+
+  if (!status.authenticated || !status.user) {
+    return <AuthScreen status={status} onAuthenticated={refresh} />
+  }
+
+  return <Workspace user={status.user} onSignOut={() => void signOut()} />
+}
+
+function BoardLibrary({
+  user,
+  onSignOut,
+}: {
+  user: AuthUser
+  onSignOut: () => void
+}) {
   const [boards, setBoards] = useState<SavedBoard[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -29,7 +240,10 @@ function BoardLibrary() {
     setLoading(true)
     setError('')
     try {
-      const response = await fetch('/api/boards')
+      const response = await fetch('/api/boards', { credentials: 'same-origin' })
+      if (response.status === 401) {
+        throw new Error('Your session expired. Refresh the page and sign in again.')
+      }
       if (!response.ok) throw new Error('Unable to load saved boards')
       const data = (await response.json()) as SavedBoard[]
       setBoards(data)
@@ -54,9 +268,13 @@ function BoardLibrary() {
           <h1>Your boards</h1>
           <p>Your ideas, saved on your own server.</p>
         </div>
-        <button className="primary-button" type="button" onClick={createBoard}>
-          <span aria-hidden="true">＋</span> New board
-        </button>
+        <div className="library-header-actions">
+          <span className="account-label">{user.username}</span>
+          <button className="quiet-button" type="button" onClick={onSignOut}>Sign out</button>
+          <button className="primary-button" type="button" onClick={createBoard}>
+            <span aria-hidden="true">＋</span> New board
+          </button>
+        </div>
       </header>
 
       <section className="library-content" aria-label="Saved boards">
@@ -113,7 +331,7 @@ function BoardLibrary() {
       </section>
 
       <footer className="library-footer">
-        Self-hosted · Your boards are stored on your server
+        Signed in as {user.username} · Self-hosted · Your boards are stored on your server
       </footer>
     </main>
   )
@@ -127,6 +345,7 @@ const multiplayerAssets: TLAssetStore = {
 
     const response = await fetch(url, {
       method: 'PUT',
+      credentials: 'same-origin',
       body: file,
     })
 
@@ -164,7 +383,15 @@ function LicenseSetup() {
   )
 }
 
-function BoardEditor({ roomId }: { roomId: string }) {
+function BoardEditor({
+  roomId,
+  user,
+  onSignOut,
+}: {
+  roomId: string
+  user: AuthUser
+  onSignOut: () => void
+}) {
   const store = useSync({
     uri: `${window.location.origin}/connect/${roomId}`,
     assets: multiplayerAssets,
@@ -180,8 +407,9 @@ function BoardEditor({ roomId }: { roomId: string }) {
   useEffect(() => {
     let cancelled = false
 
-    fetch('/api/config')
+    fetch('/api/config', { credentials: 'same-origin' })
       .then(async (response) => {
+        if (response.status === 401) throw new Error('Your session expired. Sign in again.')
         if (!response.ok) throw new Error('Unable to load server configuration')
         return (await response.json()) as RuntimeConfig
       })
@@ -210,12 +438,13 @@ function BoardEditor({ roomId }: { roomId: string }) {
     }
   }, [])
 
-  const createBoard = useCallback(() => openBoard(uniqueId()), [])
   const goToLibrary = useCallback(() => {
     const url = new URL(window.location.href)
     url.searchParams.delete('room')
     window.location.assign(url.toString())
   }, [])
+
+  const createBoard = useCallback(() => openBoard(uniqueId()), [])
 
   if (licenseKey === null) {
     return <main className="loading-screen">Starting your board…</main>
@@ -225,8 +454,11 @@ function BoardEditor({ roomId }: { roomId: string }) {
     return (
       <main className="setup-screen">
         <section className="setup-card">
-          <h1>Server configuration unavailable</h1>
-          <p>Check that the Node server is running, then reload this page.</p>
+          <h1>Session or server error</h1>
+          <p>Your session may have expired. Return to sign in and try again.</p>
+          <button className="primary-button" type="button" onClick={onSignOut}>
+            Sign out
+          </button>
         </section>
       </main>
     )
@@ -245,17 +477,32 @@ function BoardEditor({ roomId }: { roomId: string }) {
         licenseKey={licenseKey || undefined}
       />
       <nav className="board-actions" aria-label="Board actions">
+        <span className="account-label">{user.username}</span>
         <button type="button" onClick={goToLibrary}>All boards</button>
         <button type="button" onClick={() => void copyBoardLink()}>
           {copied ? 'Link copied' : 'Copy board link'}
         </button>
         <button type="button" onClick={createBoard}>New board</button>
+        <button type="button" onClick={onSignOut}>Sign out</button>
       </nav>
     </main>
   )
 }
 
+function Workspace({
+  user,
+  onSignOut,
+}: {
+  user: AuthUser
+  onSignOut: () => void
+}) {
+  const roomId = new URL(window.location.href).searchParams.get('room')
+  if (roomId && /^[a-zA-Z0-9_-]{1,80}$/.test(roomId)) {
+    return <BoardEditor roomId={roomId} user={user} onSignOut={onSignOut} />
+  }
+  return <BoardLibrary user={user} onSignOut={onSignOut} />
+}
+
 export default function App() {
-  const roomId = getRoomId()
-  return roomId ? <BoardEditor roomId={roomId} /> : <BoardLibrary />
+  return <AuthGate />
 }
