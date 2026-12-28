@@ -222,7 +222,19 @@ function AuthScreen({
       })
       const data = (await response.json().catch(() => ({}))) as { user?: AuthUser; error?: string }
       if (!response.ok || !data.user) throw new Error(data.error || 'Unable to authenticate.')
-      onAuthenticated(data.user)
+
+      // Do not trust a successful login response alone: the browser may have
+      // rejected the Secure cookie when this instance is opened over plain HTTP.
+      const sessionResponse = await fetch('/api/auth/status', { cache: 'no-store' })
+      const session = (await sessionResponse.json().catch(() => ({}))) as AuthStatus
+      if (!sessionResponse.ok || !session.authenticated || !session.user) {
+        throw new Error(
+          'The server accepted your credentials, but the browser did not keep the session cookie. ' +
+          'For direct private-network HTTP access, set COOKIE_SECURE=false in ~/TLDR/.env and recreate the container. ' +
+          'Keep COOKIE_SECURE=true when the browser-facing URL uses HTTPS.'
+        )
+      }
+      onAuthenticated(session.user)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Unable to authenticate.')
     } finally {
