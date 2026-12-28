@@ -40,6 +40,19 @@ The installer creates a private `.env` for you and generates the setup token
 automatically. If you edit the file manually, make sure `SETUP_TOKEN` is
 at least 32 characters long.
 
+## Keyless local preview
+
+For a no-key preview, open the app from the same machine using a loopback URL
+such as `http://localhost:3000` or `http://127.0.0.1:3000`. The app permits
+tldraw's unlicensed development mode on `localhost`, `127.0.0.0/8`, and
+`::1`, including when the app is served from a production Docker build.
+
+This is for local evaluation and development only. It does **not** provide
+license-free access from other devices on your LAN or from a public hostname.
+Production use on a non-loopback hostname requires an active tldraw trial,
+hobby, or commercial license key. See the official
+[tldraw license terms](https://tldraw.dev/community/license).
+
 ## License key and hostname
 
 The tldraw key must match the hostname used in the browser. A key for
