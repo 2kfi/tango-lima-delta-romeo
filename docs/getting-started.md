@@ -27,8 +27,10 @@ The installer:
 
 1. Checks that Docker, Compose v2, and the Docker daemon are available.
 2. Creates `~/TLDR`.
-3. Asks for a tldraw license key, external port, HTTPS cookie setting, image
-   tag, and optional trusted reverse-proxy address.
+3. Asks for a tldraw license key, external port, whether the browser-facing
+   URL already uses HTTPS, image tag, and optional trusted reverse-proxy address.
+   Choose **No** for direct `http://server-ip:3000` or private-LAN access; choose
+   **Yes** only when an HTTPS reverse proxy is already in front of the app.
 4. Generates a fresh 256-bit setup token.
 5. Writes `~/TLDR/.env` with private file permissions.
 6. Downloads and validates the production `compose.yaml`.
@@ -95,7 +97,10 @@ docker compose pull
 docker compose up -d
 ```
 
-Open `http://localhost:3000` for a local test. A public HTTPS deployment
+Open `http://localhost:3000` for a local test. For direct HTTP access, set
+`COOKIE_SECURE=false`; use `COOKIE_SECURE=true` only when the browser-facing URL
+uses HTTPS. Otherwise, the browser rejects the session cookie and login appears
+to succeed while later API requests return `401`. A public HTTPS deployment
 needs a domain and reverse proxy; see the [deployment guide](deployment.md).
 
 ## Option 3: build from source with Docker
