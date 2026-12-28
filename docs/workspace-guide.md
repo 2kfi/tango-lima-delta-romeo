@@ -52,7 +52,8 @@ seconds; chat does not require a separate WebSocket service.
 ## Project explorer
 
 The Explorer is shared across the instance's authenticated users and lives in
-the left sidebar. It supports:
+the left sidebar. When a board is open, each file also has an **Add to board**
+action so touch users can place assets on the canvas without drag-and-drop. It supports:
 
 - Nested folders and file browsing.
 - Uploading files and creating folders.
