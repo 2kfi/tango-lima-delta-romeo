@@ -24,15 +24,19 @@ extension points are added on top of that starter.
 - One SQLite-backed document room per board ID.
 - Images and other uploaded assets stored on the server's data volume.
 - A Saved Boards home screen that discovers boards from persistent SQLite files.
+- Local username/password accounts with a first-admin bootstrap flow.
+- HttpOnly, SameSite session cookies, password hashing, login rate limits, and
+  session expiry/revocation for both HTTP requests and live collaboration sockets.
 - Shareable board URLs, board reopening, and a lightweight new-board action.
 - A compile-time plugin registry for custom tools, shapes, bindings, assets,
   UI components, and editor lifecycle hooks.
 - A single Node.js 26 service; no Redis, PostgreSQL, or external object store.
 
 This is the canvas/workspace foundation, not a complete copy of every hosted
-tldraw.com service. It does not include accounts, organization management,
-board search, per-user permissions, version history, or an admin UI.
-Rooms are currently accessible to anyone who has the board URL.
+tldraw.com service. It does not include organization management, board search,
+per-board permissions, version history, or an account-management UI. All
+authenticated accounts currently share one workspace: each signed-in user can
+see and edit all boards. Board URLs are not a separate access-control layer.
 
 ## Run with Docker
 
@@ -42,25 +46,49 @@ Rooms are currently accessible to anyone who has the board URL.
    cp .env.example .env
    ```
 
-2. Add an eligible production tldraw license key to `.env`:
+2. Generate a unique first-admin setup token:
+
+   ```sh
+   openssl rand -hex 32
+   ```
+
+   Put the output in `SETUP_TOKEN` in `.env`. Do not commit `.env` or share
+   this token. Compose refuses to start when the value is missing.
+
+3. Add your eligible production tldraw license key to `.env`:
 
    ```dotenv
    TLDRAW_LICENSE_KEY=your-license-key
    HOST_PORT=3000
+   ALLOW_SIGNUP=false
+   COOKIE_SECURE=true
    ```
 
-3. Build and start:
+4. Build and start:
 
    ```sh
    docker compose up --build -d
    ```
 
-4. Open [http://localhost:3000](http://localhost:3000).
+5. Open [http://localhost:3000](http://localhost:3000). On first launch, enter
+   the setup token and create the initial admin username/password. The setup
+   token is checked only during first-admin creation.
 
 Open the home page to see your **Saved boards**. Select a board to reopen it,
 or use **New board** to create a separate room. Each board gets a shareable URL;
-use **Copy board link** inside the editor to invite others. The board remains in
-the Saved boards list after everyone disconnects and after the container restarts.
+use **Copy board link** inside the editor to share it with another signed-in
+workspace user. Boards remain in the Saved boards list after everyone
+disconnects and after the container restarts.
+
+Account registration is disabled by default. Setting `ALLOW_SIGNUP=true`
+allows anyone who can reach the app to create an account; turn it off again
+when you have the accounts you need. There is no invite-only registration or
+admin user-management screen yet.
+
+`COOKIE_SECURE=true` is the production default and expects HTTPS at the
+browser-facing URL. For temporary testing on a trusted private LAN over plain
+HTTP only, set `COOKIE_SECURE=false`; do not expose that configuration to the
+public internet.
 
 ### Persistent data
 
@@ -101,16 +129,28 @@ modules bundled into the application. Add a plugin to
 `src/plugins/index.ts`, then rebuild the image. Arbitrary JavaScript uploads
 and runtime code execution are intentionally not supported.
 
-## Security notes
+## Authentication and security notes
 
-There is no built-in user authentication or room-level authorization yet.
-Anyone who has a board URL can read and edit that board. Keep the service on a
-trusted network, or place it behind your own VPN/reverse proxy authentication
-before exposing it to the public internet.
+- Passwords are hashed with Node.js scrypt and a per-user random salt.
+- Session cookies are HttpOnly, SameSite=Strict, host-only, and Secure by
+  default in production. Sessions expire after seven days.
+- Login, registration, and initial setup have per-IP rate limits.
+- State-changing browser requests and WebSocket handshakes require a matching
+  same-origin Origin header.
+- Signing out revokes that session and closes its active collaboration sockets.
+- The first account is the admin account. Later accounts are members; role-based
+  administration features are not implemented yet.
+- All authenticated users currently have access to all boards. There are no
+  board-level ACLs or private-user workspaces.
+- Public self-registration is off by default. Enabling it allows anyone who can
+  reach the service to create an account.
 
-The upload endpoint allows files up to 25 MB. Consider adding authentication,
-rate limits, quotas, and stricter access controls before using this with
-untrusted users.
+The app sets common security response headers, but its general Content Security
+Policy is not enabled because tldraw and future plugins need a deployment-
+specific policy. The upload endpoint allows files up to 25 MB. Add per-user
+quotas, board-level authorization, and a tailored CSP before treating this as
+an internet-facing multi-user service. Put it behind HTTPS and keep the setup
+secret private.
 
 ## tldraw SDK licensing
 
