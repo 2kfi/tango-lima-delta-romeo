@@ -17,8 +17,15 @@ not deleted when the container restarts.
 
 ## Working on the canvas
 
-The tldraw editor provides the drawing tools, shapes, text, and canvas
-interaction. The background control offers three display choices:
+The tldraw editor provides drawing tools, shapes, text, and canvas interaction.
+The workshop toolbar adds one-tap sticky notes, named section frames, reusable
+Brainstorm / Retrospective / Sprint planning layouts, Fit board, and a session
+timer. Templates are created as ordinary tldraw shapes, so their contents are
+saved with the board and remain editable by collaborators.
+
+The timer currently runs locally in the facilitator's browser; it is not yet
+synchronized to other participants. The background control offers three
+display choices:
 
 - **Plain** — a clean whiteboard.
 - **Dots** — a dot pattern that scales with canvas zoom.
@@ -31,8 +38,10 @@ different backgrounds while editing the same board.
 ## Side-by-side collaboration panels
 
 The project file browser stays open on the left of the canvas, and the chat
-stays open on the right on wider screens. The panels can be opened separately
-as drawers on smaller screens.
+stays open on the right on wide screens. On tablets and phones, both panels
+become independent drawers so the canvas keeps the available screen space.
+Controls use larger touch targets and the workshop toolbar can scroll
+horizontally on narrow screens.
 
 Chat is scoped to the current board, so each board has its own conversation.
 The boards home has a separate **Workspace chat** for general team messages.
