@@ -1,7 +1,7 @@
-import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, uniqueId, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, uniqueId, useColorMode, useEditor, useValue, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -24,6 +24,111 @@ type ProjectFile = {
   isDirectory: boolean
   size: number
   updatedAt: string
+}
+
+type CanvasBackgroundMode = 'plain' | 'dots' | 'grid'
+
+const CanvasBackgroundContext = createContext<CanvasBackgroundMode>('plain')
+const CANVAS_BACKGROUND_STORAGE_KEY = 'tldr:canvas-background:'
+
+function readCanvasBackground(roomId: string): CanvasBackgroundMode {
+  try {
+    const value = window.localStorage.getItem(CANVAS_BACKGROUND_STORAGE_KEY + roomId)
+    if (value === 'dots' || value === 'grid' || value === 'plain') return value
+  } catch {
+    // Keep the default when browser storage is unavailable.
+  }
+  return 'plain'
+}
+
+function CanvasBackground() {
+  const editor = useEditor()
+  const mode = useContext(CanvasBackgroundContext)
+  const camera = useValue('canvas background camera', () => editor.getCamera(), [editor])
+  const isDarkMode = useColorMode() === 'dark'
+  const spacing = Math.max(2.5, 28 * camera.z)
+  const offsetX = camera.x * camera.z
+  const offsetY = camera.y * camera.z
+  const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : 'rgba(44, 53, 45, 0.24)'
+  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : 'rgba(44, 53, 45, 0.12)'
+  const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(44, 53, 45, 0.18)'
+
+  const backgroundImage = mode === 'dots'
+    ? `radial-gradient(circle, ${dotColor} 1px, transparent 1.2px)`
+    : mode === 'grid'
+      ? [
+          `linear-gradient(to right, ${minorLine} 1px, transparent 1px)`,
+          `linear-gradient(to bottom, ${minorLine} 1px, transparent 1px)`,
+          `linear-gradient(to right, ${majorLine} 1px, transparent 1px)`,
+          `linear-gradient(to bottom, ${majorLine} 1px, transparent 1px)`,
+        ].join(', ')
+      : 'none'
+
+  const backgroundSize = mode === 'grid'
+    ? [
+        `${spacing}px ${spacing}px`,
+        `${spacing}px ${spacing}px`,
+        `${spacing * 5}px ${spacing * 5}px`,
+        `${spacing * 5}px ${spacing * 5}px`,
+      ].join(', ')
+    : `${spacing}px ${spacing}px`
+
+  const backgroundPosition = mode === 'grid'
+    ? [
+        `${offsetX}px ${offsetY}px`,
+        `${offsetX}px ${offsetY}px`,
+        `${offsetX}px ${offsetY}px`,
+        `${offsetX}px ${offsetY}px`,
+      ].join(', ')
+    : `${offsetX}px ${offsetY}px`
+
+  return (
+    <div
+      aria-hidden="true"
+      style={{
+        position: 'absolute',
+        inset: 0,
+        pointerEvents: 'none',
+        backgroundColor: 'var(--tl-color-background, #fff)',
+        backgroundImage,
+        backgroundSize,
+        backgroundPosition,
+      }}
+    />
+  )
+}
+
+function CanvasBackgroundPicker({
+  mode,
+  onChange,
+}: {
+  mode: CanvasBackgroundMode
+  onChange: (mode: CanvasBackgroundMode) => void
+}) {
+  const options: Array<{ value: CanvasBackgroundMode; label: string }> = [
+    { value: 'plain', label: 'Plain whiteboard' },
+    { value: 'dots', label: 'Dots' },
+    { value: 'grid', label: 'Grid' },
+  ]
+
+  return (
+    <div className="canvas-background-control" role="group" aria-label="Canvas background">
+      <span className="canvas-background-label">Background</span>
+      {options.map((option) => (
+        <button
+          key={option.value}
+          className="canvas-background-option"
+          type="button"
+          aria-label={option.label}
+          aria-pressed={mode === option.value}
+          title={option.label}
+          onClick={() => onChange(option.value)}
+        >
+          <span className={'canvas-background-preview preview-' + option.value} aria-hidden="true" />
+        </button>
+      ))}
+    </div>
+  )
 }
 
 const FILE_DRAG_TYPE = 'application/x-tldr-project-file'
@@ -607,11 +712,24 @@ function BoardEditor({
   const [configFailed, setConfigFailed] = useState(false)
   const [dropActive, setDropActive] = useState(false)
   const [dropError, setDropError] = useState('')
+  const [backgroundMode, setBackgroundMode] = useState<CanvasBackgroundMode>(() => readCanvasBackground(roomId))
   const pluginProps = useMemo(() => getPluginProps(), [])
+  const editorComponents = useMemo(
+    () => ({ ...(pluginProps.components ?? {}), Background: CanvasBackground, Grid: null }),
+    [pluginProps]
+  )
   const onMount = useCallback((editor: Editor) => {
     editorRef.current = editor
     mountPlugins(editor)
   }, [])
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem(CANVAS_BACKGROUND_STORAGE_KEY + roomId, backgroundMode)
+    } catch {
+      // The setting still applies for this open board if storage is unavailable.
+    }
+  }, [backgroundMode, roomId])
 
   useEffect(() => {
     let cancelled = false
@@ -686,9 +804,18 @@ function BoardEditor({
       }}
       onDrop={handleCanvasDrop}
     >
-      <Tldraw {...pluginProps} store={store} onMount={onMount} licenseKey={licenseKey || undefined} />
+      <CanvasBackgroundContext.Provider value={backgroundMode}>
+        <Tldraw
+          {...pluginProps}
+          components={editorComponents}
+          store={store}
+          onMount={onMount}
+          licenseKey={licenseKey || undefined}
+        />
+      </CanvasBackgroundContext.Provider>
       {dropActive && <div className="canvas-drop-overlay" aria-hidden="true"><span>Drop into board</span></div>}
       {dropError && <div className="workspace-toast" role="status">{dropError}</div>}
+      <CanvasBackgroundPicker mode={backgroundMode} onChange={setBackgroundMode} />
       <div className="canvas-quick-actions">
         <button type="button" onClick={returnToBoards}>All boards</button>
         <button type="button" onClick={onCopyLink}>Copy board link</button>
