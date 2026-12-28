@@ -1,4 +1,7 @@
-import Fastify from 'fastify'
+import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
+import cookie from '@fastify/cookie'
+import helmet from '@fastify/helmet'
+import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import websocketPlugin from '@fastify/websocket'
 import { createWriteStream, existsSync } from 'node:fs'
@@ -7,6 +10,13 @@ import { extname, join, resolve } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
 import type { RawData } from 'ws'
+import {
+  createAuthStore,
+  normalizeUsername,
+  SESSION_COOKIE_NAME,
+  SESSION_MAX_AGE_SECONDS,
+  validatePassword,
+} from './auth.js'
 import { makeOrLoadRoom } from './rooms.js'
 
 const HOST = process.env.HOST ?? '0.0.0.0'
@@ -15,6 +25,13 @@ const DATA_DIR = resolve(process.env.DATA_DIR ?? './data')
 const ASSET_DIR = join(DATA_DIR, 'assets')
 const ROOMS_DIR = join(DATA_DIR, 'rooms')
 const MAX_ASSET_BYTES = 25 * 1024 * 1024
+const ALLOW_SIGNUP = process.env.ALLOW_SIGNUP === 'true'
+const COOKIE_SECURE =
+  process.env.COOKIE_SECURE === undefined
+    ? process.env.NODE_ENV === 'production'
+    : process.env.COOKIE_SECURE === 'true'
+
+const auth = createAuthStore(DATA_DIR)
 
 const MIME_TYPES: Record<string, string> = {
   '.gif': 'image/gif',
@@ -38,22 +55,207 @@ const app = Fastify({
 
 await mkdir(ASSET_DIR, { recursive: true })
 await mkdir(ROOMS_DIR, { recursive: true })
+
+// Security headers are enabled globally. CSP is disabled here because the
+// tldraw editor manages inline styles and worker assets; deploy a tailored CSP
+// after validating the exact set of tldraw and plugin requirements.
+await app.register(helmet, {
+  contentSecurityPolicy: false,
+  crossOriginEmbedderPolicy: false,
+})
+
+// Cookie parsing must run before route hooks that read the session cookie.
+await app.register(cookie)
+await app.register(rateLimit, { global: false })
 await app.register(websocketPlugin)
 
-// Uploaded files are streamed directly to disk instead of being buffered in memory.
+function getSessionToken(request: FastifyRequest): string | undefined {
+  return request.cookies?.[SESSION_COOKIE_NAME]
+}
+
+function getCurrentUser(request: FastifyRequest) {
+  return auth.getSessionUser(getSessionToken(request))
+}
+
+function hasSameOrigin(request: FastifyRequest): boolean {
+  const origin = request.headers.origin
+  const host = request.headers.host
+
+  if (!origin || !host || origin === 'null') return false
+
+  try {
+    const parsed = new URL(origin)
+    return (
+      (parsed.protocol === 'http:' || parsed.protocol === 'https:') &&
+      parsed.host.toLowerCase() === host.toLowerCase()
+    )
+  } catch {
+    return false
+  }
+}
+
+async function requireSameOrigin(request: FastifyRequest, reply: FastifyReply) {
+  if (!hasSameOrigin(request)) {
+    return reply.code(403).send({ error: 'Cross-origin request rejected' })
+  }
+}
+
+async function requireAuth(request: FastifyRequest, reply: FastifyReply) {
+  if (!getCurrentUser(request)) {
+    return reply.code(401).send({ error: 'Authentication required' })
+  }
+}
+
+function setSessionCookie(reply: FastifyReply, token: string) {
+  reply.setCookie(SESSION_COOKIE_NAME, token, {
+    path: '/',
+    httpOnly: true,
+    secure: COOKIE_SECURE,
+    sameSite: 'strict',
+    maxAge: SESSION_MAX_AGE_SECONDS,
+  })
+}
+
+function clearSessionCookie(reply: FastifyReply) {
+  reply.clearCookie(SESSION_COOKIE_NAME, {
+    path: '/',
+    httpOnly: true,
+    secure: COOKIE_SECURE,
+    sameSite: 'strict',
+  })
+}
+
+function validCredentials(usernameValue: unknown, passwordValue: unknown) {
+  const username = normalizeUsername(usernameValue)
+  if (!username || !validatePassword(passwordValue)) return null
+  return { username, password: passwordValue }
+}
+
 app.addContentTypeParser('*', (_request, _payload, done) => done(null))
 
 app.get('/healthz', async () => ({ status: 'ok' }))
 
-// License keys are public client-side keys by design. Read it at runtime so the
-// Docker image does not need to be rebuilt when the key is changed.
-app.get('/api/config', async () => ({
+// Public status is needed to decide whether to show first-run setup or login.
+app.get('/api/auth/status', async (request) => ({
+  setupRequired: auth.userCount() === 0,
+  authenticated: Boolean(getCurrentUser(request)),
+  user: getCurrentUser(request),
+  registrationEnabled: ALLOW_SIGNUP,
+}))
+
+app.post<{
+  Body: { username?: unknown; password?: unknown }
+}>(
+  '/api/auth/setup',
+  {
+    preHandler: requireSameOrigin,
+    config: { rateLimit: { max: 3, timeWindow: '15 minutes' } },
+  },
+  async (request, reply) => {
+    const credentials = validCredentials(request.body?.username, request.body?.password)
+    if (!credentials) {
+      return reply.code(400).send({
+        error: 'Use a 3–32 character username and a password of 12–128 characters.',
+      })
+    }
+
+    try {
+      const user = await auth.createFirstAdmin(credentials.username, credentials.password)
+      if (!user) {
+        return reply.code(409).send({ error: 'Initial setup has already been completed.' })
+      }
+
+      const token = auth.createSession(user.id)
+      setSessionCookie(reply, token)
+      return reply.code(201).send({ user })
+    } catch (error) {
+      request.log.error(error)
+      return reply.code(500).send({ error: 'Unable to complete initial setup.' })
+    }
+  }
+)
+
+app.post<{
+  Body: { username?: unknown; password?: unknown }
+}>(
+  '/api/auth/login',
+  {
+    preHandler: requireSameOrigin,
+    config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
+  },
+  async (request, reply) => {
+    const username = normalizeUsername(request.body?.username)
+    const password = request.body?.password
+
+    if (!username || typeof password !== 'string' || password.length > 128) {
+      return reply.code(400).send({ error: 'Invalid username or password.' })
+    }
+
+    try {
+      const user = await auth.verifyCredentials(username, password)
+      if (!user) {
+        return reply.code(401).send({ error: 'Invalid username or password.' })
+      }
+
+      // A fresh opaque token is issued at every successful login.
+      const token = auth.createSession(user.id)
+      setSessionCookie(reply, token)
+      return reply.send({ user })
+    } catch (error) {
+      request.log.error(error)
+      return reply.code(500).send({ error: 'Unable to sign in.' })
+    }
+  }
+)
+
+app.post<{
+  Body: { username?: unknown; password?: unknown }
+}>(
+  '/api/auth/register',
+  {
+    preHandler: requireSameOrigin,
+    config: { rateLimit: { max: 5, timeWindow: '15 minutes' } },
+  },
+  async (request, reply) => {
+    if (!ALLOW_SIGNUP) {
+      return reply.code(403).send({ error: 'Account registration is disabled.' })
+    }
+
+    const credentials = validCredentials(request.body?.username, request.body?.password)
+    if (!credentials) {
+      return reply.code(400).send({
+        error: 'Use a 3–32 character username and a password of 12–128 characters.',
+      })
+    }
+
+    try {
+      const user = await auth.createMember(credentials.username, credentials.password)
+      if (!user) {
+        return reply.code(409).send({ error: 'That username is already in use.' })
+      }
+
+      const token = auth.createSession(user.id)
+      setSessionCookie(reply, token)
+      return reply.code(201).send({ user })
+    } catch (error) {
+      request.log.error(error)
+      return reply.code(500).send({ error: 'Unable to create account.' })
+    }
+  }
+)
+
+app.post('/api/auth/logout', { preHandler: requireSameOrigin }, async (request, reply) => {
+  auth.revokeSession(getSessionToken(request))
+  clearSessionCookie(reply)
+  return reply.code(204).send()
+})
+
+app.get('/api/config', { preHandler: requireAuth }, async () => ({
   licenseKey: process.env.TLDRAW_LICENSE_KEY ?? '',
 }))
 
-// Boards are discovered from the durable SQLite room files. Reading the WAL file
-// timestamp as well keeps the "last edited" indicator accurate before checkpoints.
-app.get('/api/boards', async () => {
+// The library is server-discovered from durable SQLite files, not browser storage.
+app.get('/api/boards', { preHandler: requireAuth }, async () => {
   const entries = await readdir(ROOMS_DIR, { withFileTypes: true })
   const boards = await Promise.all(
     entries
@@ -68,7 +270,7 @@ app.get('/api/boards', async () => {
         try {
           updatedAt = Math.max(updatedAt, (await stat(`${databasePath}-wal`)).mtimeMs)
         } catch {
-          // No WAL file is expected when SQLite has checkpointed its latest changes.
+          // No WAL file is expected after SQLite checkpoints recent writes.
         }
 
         return {
@@ -94,13 +296,18 @@ app.get<{
     const { roomId } = request.params
     const sessionId = request.query.sessionId
 
+    // WebSocket handshakes carry cookies. Require both an authenticated session
+    // and a same-origin browser Origin before the room is loaded or joined.
+    if (!hasSameOrigin(request) || !getCurrentUser(request)) {
+      socket.close(1008, 'Authentication required')
+      return
+    }
+
     if (!/^[a-zA-Z0-9_-]{1,80}$/.test(roomId) || !sessionId || sessionId.length > 128) {
       socket.close(1008, 'Invalid room or session')
       return
     }
 
-    // Attach a message listener before loading the room. Any early messages are
-    // replayed after TLSocketRoom has attached its own listeners.
     const earlyMessages: RawData[] = []
     const collectEarlyMessage = (message: RawData) => earlyMessages.push(message)
     socket.on('message', collectEarlyMessage)
@@ -115,70 +322,78 @@ app.get<{
   }
 )
 
-app.put<{ Params: { assetId: string } }>('/uploads/:assetId', async (request, reply) => {
-  const { assetId } = request.params
-  if (!/^[a-zA-Z0-9._-]{1,180}$/.test(assetId) || assetId === '.' || assetId === '..') {
-    return reply.code(400).send({ error: 'Invalid asset ID' })
-  }
+app.put<{ Params: { assetId: string } }>(
+  '/uploads/:assetId',
+  { preHandler: [requireSameOrigin, requireAuth] },
+  async (request, reply) => {
+    const { assetId } = request.params
+    if (!/^[a-zA-Z0-9._-]{1,180}$/.test(assetId) || assetId === '.' || assetId === '..') {
+      return reply.code(400).send({ error: 'Invalid asset ID' })
+    }
 
-  const destination = join(ASSET_DIR, assetId)
-  let received = 0
+    const destination = join(ASSET_DIR, assetId)
+    let received = 0
 
-  const sizeLimit = new Transform({
-    transform(chunk: Buffer, _encoding, callback) {
-      received += chunk.length
+    const sizeLimit = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        received += chunk.length
+        if (received > MAX_ASSET_BYTES) {
+          callback(new Error('ASSET_LIMIT_EXCEEDED'))
+        } else {
+          callback(null, chunk)
+        }
+      },
+    })
+
+    try {
+      await pipeline(request.raw, sizeLimit, createWriteStream(destination, { flags: 'wx' }))
+      return reply.send({ ok: true })
+    } catch (error) {
+      await rm(destination, { force: true })
+
       if (received > MAX_ASSET_BYTES) {
-        callback(new Error('ASSET_LIMIT_EXCEEDED'))
-      } else {
-        callback(null, chunk)
+        return reply.code(413).send({ error: 'Asset exceeds the 25 MB upload limit' })
       }
-    },
-  })
 
-  try {
-    await pipeline(request.raw, sizeLimit, createWriteStream(destination))
-    return reply.send({ ok: true })
-  } catch (error) {
-    await rm(destination, { force: true })
+      request.log.error(error)
+      return reply.code(500).send({ error: 'Asset upload failed' })
+    }
+  }
+)
 
-    if (received > MAX_ASSET_BYTES) {
-      return reply.code(413).send({ error: 'Asset exceeds the 25 MB upload limit' })
+app.get<{ Params: { assetId: string } }>(
+  '/uploads/:assetId',
+  { preHandler: requireAuth },
+  async (request, reply) => {
+    const { assetId } = request.params
+    if (!/^[a-zA-Z0-9._-]{1,180}$/.test(assetId) || assetId === '.' || assetId === '..') {
+      return reply.code(400).send({ error: 'Invalid asset ID' })
     }
 
-    request.log.error(error)
-    return reply.code(500).send({ error: 'Asset upload failed' })
-  }
-})
+    try {
+      const file = await readFile(join(ASSET_DIR, assetId))
+      const contentType = MIME_TYPES[extname(assetId).toLowerCase()] ?? 'application/octet-stream'
 
-app.get<{ Params: { assetId: string } }>('/uploads/:assetId', async (request, reply) => {
-  const { assetId } = request.params
-  if (!/^[a-zA-Z0-9._-]{1,180}$/.test(assetId) || assetId === '.' || assetId === '..') {
-    return reply.code(400).send({ error: 'Invalid asset ID' })
-  }
+      reply
+        .header('Content-Type', contentType)
+        .header('Cache-Control', 'private, max-age=31536000, immutable')
+        .header('X-Content-Type-Options', 'nosniff')
 
-  try {
-    const file = await readFile(join(ASSET_DIR, assetId))
-    const contentType = MIME_TYPES[extname(assetId).toLowerCase()] ?? 'application/octet-stream'
+      if (contentType === 'image/svg+xml') {
+        reply.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+      }
 
-    reply
-      .header('Content-Type', contentType)
-      .header('Cache-Control', 'public, max-age=31536000, immutable')
-      .header('X-Content-Type-Options', 'nosniff')
+      return reply.send(file)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return reply.code(404).send({ error: 'Asset not found' })
+      }
 
-    if (contentType === 'image/svg+xml') {
-      reply.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; sandbox")
+      request.log.error(error)
+      return reply.code(500).send({ error: 'Unable to read asset' })
     }
-
-    return reply.send(file)
-  } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return reply.code(404).send({ error: 'Asset not found' })
-    }
-
-    request.log.error(error)
-    return reply.code(500).send({ error: 'Unable to read asset' })
   }
-})
+)
 
 // The frontend is built into /app/dist in the production Docker image.
 const distDirectory = resolve(process.cwd(), 'dist')
