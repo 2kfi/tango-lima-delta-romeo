@@ -478,13 +478,13 @@ function FileExplorer({
   }
 
   return (
-    <aside className="project-explorer" aria-label="Project file explorer" onDragOver={(event) => {
+    <section className="project-explorer" aria-labelledby="project-files-heading" onDragOver={(event) => {
       if (Array.from(event.dataTransfer.types).includes('Files')) event.preventDefault()
     }} onDrop={handleLocalDrop}>
       <div className="explorer-heading">
         <div>
           <p className="eyebrow">PROJECT</p>
-          <h2>Files</h2>
+          <h2 id="project-files-heading">Files</h2>
         </div>
         <div className="explorer-tools">
           <button type="button" title="New file" aria-label="New file" onClick={onCreateFile}>＋</button>
@@ -497,7 +497,7 @@ function FileExplorer({
         <span>EXPLORER</span>
         <span>{files.filter((file) => !file.isDirectory).length} files</span>
       </div>
-      <div className="explorer-tree" role="tree" aria-label="Workspace files">
+      <div className="explorer-tree" role="group" aria-label="Workspace files">
         {files.length === 0 ? (
           <div className="explorer-empty">
             <p>No project files yet.</p>
@@ -506,7 +506,7 @@ function FileExplorer({
         ) : renderLevel('', 0)}
       </div>
       <div className="explorer-drop-note">Drop files here to add them to the project</div>
-    </aside>
+    </section>
   )
 }
 
@@ -927,8 +927,24 @@ function BoardEditor({
     String(timerRemaining % 60).padStart(2, '0')
 
   const handleCanvasDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
+    const localFiles = Array.from(event.dataTransfer.files)
     const path = event.dataTransfer.getData(FILE_DRAG_TYPE)
     setDropActive(false)
+    if (localFiles.length > 0) {
+      event.preventDefault()
+      const editor = editorRef.current
+      if (!editor) return
+      const point = editor.screenToPage({ x: event.clientX, y: event.clientY })
+      void (async () => {
+        try {
+          await editor.putExternalContent({ type: 'files', files: localFiles, point })
+          setDropError('')
+        } catch (cause) {
+          setDropError(cause instanceof Error ? cause.message : 'Unable to add these files to the board.')
+        }
+      })()
+      return
+    }
     if (!path) return
     event.preventDefault()
     const editor = editorRef.current
@@ -1017,7 +1033,7 @@ function BoardEditor({
       ref={stageRef}
       className={'canvas-stage' + (dropActive ? ' is-file-drop-active' : '')}
       onDragOver={(event) => {
-        if (Array.from(event.dataTransfer.types).includes(FILE_DRAG_TYPE)) {
+        if (Array.from(event.dataTransfer.types).some((type) => type === FILE_DRAG_TYPE || type === 'Files')) {
           event.preventDefault()
           event.dataTransfer.dropEffect = 'copy'
           setDropActive(true)
@@ -1045,13 +1061,13 @@ function BoardEditor({
       {dropActive && <div className="canvas-drop-overlay" aria-hidden="true"><span>Drop into board</span></div>}
       {dropError && <div className="workspace-toast" role="status">{dropError}</div>}
       <CanvasBackgroundPicker mode={backgroundMode} onChange={setBackgroundMode} />
-      <div className="canvas-workshop-tools" role="toolbar" aria-label="Workshop tools">
+      <div className="canvas-workshop-tools" role="toolbar" aria-label="Workshop tools" onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setTemplatesOpen(false); setTimerOpen(false) } }}>
         <button className="canvas-tool-primary" type="button" onClick={addStickyNote}>＋ Sticky note</button>
         <button type="button" onClick={addSectionFrame}>▣ Section</button>
         <div className="canvas-tool-menu">
-          <button type="button" aria-expanded={templatesOpen} onClick={() => { setTemplatesOpen((value) => !value); setTimerOpen(false) }}>Templates ▾</button>
+          <button type="button" aria-expanded={templatesOpen} aria-controls="template-popover" onClick={() => { setTemplatesOpen((value) => !value); setTimerOpen(false) }}>Templates ▾</button>
           {templatesOpen && (
-            <div className="canvas-tool-popover template-popover">
+            <div id="template-popover" className="canvas-tool-popover template-popover">
               <p className="eyebrow">START WITH A WORKSHOP</p>
               <button type="button" onClick={() => addWorkshopTemplate('brainstorm')}>
                 <strong>Brainstorm</strong>
@@ -1070,11 +1086,11 @@ function BoardEditor({
         </div>
         <button type="button" onClick={() => editorRef.current?.zoomToFit({ animation: { duration: 240 } })}>Fit board</button>
         <div className="canvas-tool-menu">
-          <button type="button" aria-expanded={timerOpen} onClick={() => { setTimerOpen((value) => !value); setTemplatesOpen(false) }}>
+          <button type="button" aria-expanded={timerOpen} aria-controls="timer-popover" onClick={() => { setTimerOpen((value) => !value); setTemplatesOpen(false) }}>
             Timer {timerRunning ? '· ' + formattedTimer : ''}
           </button>
           {timerOpen && (
-            <section className="canvas-tool-popover timer-popover" aria-label="Session timer">
+            <section id="timer-popover" className="canvas-tool-popover timer-popover" aria-label="Session timer">
               <div className="timer-popover-heading">
                 <div>
                   <strong>Session timer</strong>
@@ -1282,7 +1298,7 @@ function WorkspaceDock({
   onClose: () => void
 }) {
   return (
-    <aside className="workspace-dock" aria-label="Board chat">
+    <aside id="workspace-chat-panel" className="workspace-dock" aria-label="Board chat">
       <header className="dock-heading">
         <div>
           <p className="eyebrow">CONVERSATION</p>
@@ -1309,6 +1325,8 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
   const [notice, setNotice] = useState('')
   const fileInsertHandler = useRef<BoardFileInsertHandler | null>(null)
+  const explorerTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const chatTriggerRef = useRef<HTMLButtonElement | null>(null)
 
   const refreshFiles = useCallback(async () => {
     setFilesLoading(true)
@@ -1479,10 +1497,61 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     if (window.matchMedia('(max-width: 1180px)').matches) setExplorerOpen(false)
   }, [])
 
+  useEffect(() => {
+    const isTextEntry = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false
+      return target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)
+    }
+
+    const handleWorkspaceKeyDown = (event: KeyboardEvent) => {
+      const chatDrawerLayout = window.matchMedia('(max-width: 1180px)').matches
+      const fileDrawerLayout = window.matchMedia('(max-width: 960px)').matches
+
+      if (event.key === 'Escape' && chatDrawerLayout) {
+        if (dockOpen) {
+          event.preventDefault()
+          setDockOpen(false)
+          window.requestAnimationFrame(() => chatTriggerRef.current?.focus())
+          return
+        }
+        if (explorerOpen && fileDrawerLayout) {
+          event.preventDefault()
+          setExplorerOpen(false)
+          window.requestAnimationFrame(() => explorerTriggerRef.current?.focus())
+          return
+        }
+      }
+
+      if (event.defaultPrevented || isTextEntry(event.target)) return
+      if (!(event.metaKey || event.ctrlKey) || !event.altKey || event.shiftKey) return
+
+      switch (event.key.toLowerCase()) {
+        case 'n':
+          event.preventDefault()
+          createBoard()
+          break
+        case 'f':
+          event.preventDefault()
+          setDockOpen(false)
+          setExplorerOpen(true)
+          break
+        case 'c':
+          event.preventDefault()
+          setExplorerOpen(false)
+          setDockOpen((current) => !current)
+          break
+      }
+    }
+
+    window.addEventListener('keydown', handleWorkspaceKeyDown)
+    return () => window.removeEventListener('keydown', handleWorkspaceKeyDown)
+  }, [createBoard, dockOpen, explorerOpen])
+
   return (
-    <main className={'workspace-shell' + (dockOpen ? ' is-dock-open' : ' is-dock-closed')}>
+    <><a className="workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
+    <div className={'workspace-shell' + (dockOpen ? ' is-dock-open' : ' is-dock-closed')}>
       {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file browser" onClick={() => setExplorerOpen(false)} />}
-      <aside className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and files">
+      <aside id="workspace-sidebar" className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and files">
         <div className="sidebar-brand">
           <span className="brand-mark">TLD</span>
           <span>Tango Lima Delta Romeo</span>
@@ -1491,10 +1560,10 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           <button type="button" className="sidebar-nav-item" onClick={returnToBoards}>
             <span aria-hidden="true">▦</span> All boards
           </button>
-          <button type="button" className="sidebar-nav-item" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>
+          <button type="button" className="sidebar-nav-item" aria-keyshortcuts="Control+Alt+F Meta+Alt+F" title="Open files · Ctrl/⌘+Alt+F" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>
             <span aria-hidden="true">▤</span> Project files
           </button>
-          <button type="button" className="sidebar-nav-item" onClick={() => { setExplorerOpen(false); setDockOpen(true) }}>
+          <button type="button" className="sidebar-nav-item" aria-expanded={dockOpen} aria-controls="workspace-chat-panel" aria-keyshortcuts="Control+Alt+C Meta+Alt+C" title="Toggle chat · Ctrl/⌘+Alt+C" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
             <span aria-hidden="true">◌</span> Team chat
           </button>
         </nav>
@@ -1556,7 +1625,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
       <div className="workspace-main">
         <header className="workspace-topbar">
-          <button className="mobile-explorer-toggle" type="button" aria-label="Open file browser" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>☰</button>
+          <button ref={explorerTriggerRef} className="mobile-explorer-toggle" type="button" aria-label="Open file browser" aria-expanded={explorerOpen} aria-controls="workspace-sidebar" aria-keyshortcuts="Control+Alt+F Meta+Alt+F" title="Open files · Ctrl/⌘+Alt+F" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>☰</button>
           <div className="workspace-breadcrumb">
             <span>Workspace</span>
             <span className="breadcrumb-separator">/</span>
@@ -1565,15 +1634,15 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           <div className="workspace-topbar-actions">
             {roomId && <button className="workspace-quiet-button" type="button" onClick={returnToBoards}>All boards</button>}
             {!roomId && selectedFile && <button className="workspace-quiet-button mobile-back-to-boards" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
-            <button className="workspace-quiet-button workspace-panel-toggle mobile-chat-toggle" type="button" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
+            <button ref={chatTriggerRef} className="workspace-quiet-button workspace-panel-toggle mobile-chat-toggle" type="button" aria-expanded={dockOpen} aria-controls="workspace-chat-panel" aria-keyshortcuts="Control+Alt+C Meta+Alt+C" title="Toggle chat · Ctrl/⌘+Alt+C" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
               {dockOpen ? 'Hide chat' : 'Chat'}
             </button>
             <button className="workspace-quiet-button mobile-account-action" type="button" onClick={() => void handleLogout()}>Sign out</button>
-            <button className="workspace-primary-button topbar-new-board" type="button" onClick={createBoard}>＋ New board</button>
+            <button className="workspace-primary-button topbar-new-board" type="button" aria-keyshortcuts="Control+Alt+N Meta+Alt+N" title="New board · Ctrl/⌘+Alt+N" onClick={createBoard}>＋ New board</button>
           </div>
         </header>
 
-        <div className="workspace-content">
+        <main id="workspace-content" tabIndex={-1} className="workspace-content">
           {roomId ? (
             <BoardEditor roomId={roomId} onCopyLink={copyBoardLink} onInsertFileReady={registerFileInsertHandler} />
           ) : selectedFile ? (
@@ -1588,7 +1657,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               onCreate={createBoard}
             />
           )}
-        </div>
+        </main>
       </div>
 
       {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
@@ -1600,7 +1669,8 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         />
       )}
       {notice && <div className="workspace-toast" role="status">{notice}</div>}
-    </main>
+    </div>
+    </>
   )
 }
 
