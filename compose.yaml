@@ -22,7 +22,11 @@ services:
     ports:
       - "${HOST_PORT:-3000}:3000"
     volumes:
-      - ./data:/data
+      - tldr-board-data:/data
+
+volumes:
+  tldr-board-data:
+    name: tldr-board-data
     healthcheck:
       test:
         - CMD
