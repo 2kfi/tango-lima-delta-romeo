@@ -139,13 +139,13 @@ function hasSameOrigin(request: FastifyRequest): boolean {
 
 async function requireSameOrigin(request: FastifyRequest, reply: FastifyReply) {
   if (!hasSameOrigin(request)) {
-    reply.code(403).send({ error: 'Cross-origin request rejected' })
+    return reply.code(403).send({ error: 'Cross-origin request rejected' })
   }
 }
 
 async function requireAuth(request: FastifyRequest, reply: FastifyReply) {
   if (!getCurrentUser(request)) {
-    reply.code(401).send({ error: 'Authentication required' })
+    return reply.code(401).send({ error: 'Authentication required' })
   }
 }
 
