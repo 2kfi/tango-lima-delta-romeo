@@ -1,0 +1,77 @@
+# Workspace guide
+
+TLDR Board combines a shared whiteboard with a shared project file area.
+
+## Boards
+
+The home view lists boards found by the server. Choose **New board** to create
+one, or select an existing board to open it. Each board has its own persistent
+SQLite-backed room.
+
+Use the board's **Copy board link** action to share its URL with another
+authenticated user on the same instance. Anyone who can sign in can currently
+open any board; the URL is not a private invite or permission token.
+
+Boards remain stored when users close their browsers or disconnect. They are
+not deleted when the container restarts.
+
+## Working on the canvas
+
+The tldraw editor provides the drawing tools, shapes, text, and canvas
+interaction. The background control offers three display choices:
+
+- **Plain** — a clean whiteboard.
+- **Dots** — a dot pattern that scales with canvas zoom.
+- **Grid** — a square grid with stronger major lines.
+
+Background preferences are local to the browser and saved per board. They are
+not synced as part of the shared board document, so collaborators can choose
+different backgrounds while editing the same board.
+
+## Project explorer
+
+The Explorer is shared across the instance's authenticated users. It supports:
+
+- Nested folders and file browsing.
+- Uploading files and creating folders.
+- Deleting files and folders.
+- Opening text files in the editor.
+- Editing Markdown with a rendered preview.
+- Dragging supported media and text files from the Explorer onto the canvas.
+
+Changes to project files are saved on the server and remain available after
+restarts. All signed-in users currently see the same project files; there are
+no per-user folders or file permissions.
+
+## Editing files
+
+Select a text file to open it in CodeMirror. The editor loads language support
+on demand for recognized file types. Markdown files offer Edit and Preview
+modes, with GitHub-flavored Markdown support.
+
+The text editor opens files up to 2 MB. Larger files can still be stored and
+downloaded, but they cannot be opened in the in-browser editor.
+
+## Accounts
+
+The first account created through the setup flow is the administrator account.
+Later accounts are members. Registration is disabled by default and can be
+enabled with `ALLOW_SIGNUP=true`.
+
+The current application does not yet include an account-management screen,
+team or organization management, private workspaces, or role-based board
+permissions. Treat accounts as sign-in gates for one shared workspace, not as
+separate private tenants.
+
+## Practical team workflow
+
+A simple way to use the current feature set:
+
+1. Create one board per topic, scene, flow, or planning area.
+2. Keep reference images, notes, and project files in the Explorer.
+3. Drag useful assets onto the relevant board.
+4. Share the board URL with collaborators who already have accounts.
+5. Use Markdown files for longer notes and the code editor for text-based
+   project assets.
+
+For backup and retention details, see [Data and backups](data-and-backups.md).
