@@ -71,7 +71,7 @@ see and edit all boards. Board URLs are not a separate access-control layer.
 4. Build and start:
 
    ```sh
-   docker compose up --build -d
+   docker compose -f compose.yaml -f compose.build.yaml up --build -d
    ```
 
 5. Open [http://localhost:3000](http://localhost:3000). On first launch, enter
