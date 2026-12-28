@@ -35,6 +35,21 @@ docker compose pull
 
 The account or token needs permission to read the package.
 
+## Try the canvas before configuring a license key
+
+You can preview the canvas without a key from the same machine that runs the
+browser by opening a loopback URL:
+
+```text
+http://localhost:3000
+http://127.0.0.1:3000
+```
+
+The keyless preview is restricted to loopback hosts. Opening the app through a
+LAN IP (such as `http://10.1.1.180:3000`) or a public hostname still requires
+a valid tldraw license key for production use. This is a restriction from the
+tldraw SDK license, not an app setting.
+
 ## The browser cannot sign in over HTTP
 
 If `COOKIE_SECURE=true`, browsers only send the session cookie over HTTPS.
