@@ -3068,3 +3068,37 @@ button {
     transition: none;
   }
 }
+
+
+/* A visible tap target for placing project assets on the active board. */
+.explorer-add-to-board {
+  display: grid;
+  width: 36px;
+  min-height: 36px;
+  flex: 0 0 36px;
+  place-items: center;
+  margin: 3px 2px;
+  border: 1px solid #e0e7de;
+  border-radius: 7px;
+  background: #f1f5ef;
+  color: #47634c;
+  font-size: 1.05rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.explorer-add-to-board:hover,
+.explorer-add-to-board:focus-visible {
+  border-color: #9fb49e;
+  background: #e7f0e5;
+  outline: 2px solid #8aa18b;
+  outline-offset: 1px;
+}
+
+@media (pointer: coarse) {
+  .explorer-add-to-board {
+    width: 46px;
+    min-height: 46px;
+    flex-basis: 46px;
+  }
+}
