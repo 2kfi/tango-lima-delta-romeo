@@ -65,6 +65,7 @@ installation, local builds, and first-run setup.
 | **A real shared whiteboard** | The full tldraw editor, live collaboration, cursors, and presence. |
 | **Boards that stick around** | SQLite-backed rooms survive refreshes, disconnects, and container restarts. |
 | **A project sidekick** | A shared file explorer with folders, uploads, and file management. |
+| **Room-based team chat** | Keep each board's conversation beside the canvas, with a separate workspace-wide chat. Messages persist in SQLite. |
 | **Files meet the canvas** | Drag supported media and text files from the explorer onto a board. |
 | **Write where you work** | Edit text with CodeMirror and read Markdown in preview mode. |
 | **Your canvas, your view** | Pick plain, zoom-aware dots, or grid backgrounds per board in your browser. |
@@ -73,9 +74,9 @@ installation, local builds, and first-run setup.
 
 ## How it fits together
 
-The browser runs the React/tldraw workspace. A small Node.js 26 + Fastify
-service handles authentication, HTTP APIs, WebSockets, uploads, and static
-files. SQLite stores accounts and board documents; the Docker volume stores
+The browser runs the React/tldraw workspace, including the Chat / Files dock. A small Node.js 26 + Fastify
+service handles authentication, HTTP APIs, WebSockets, uploads, chat, and static
+files. SQLite stores accounts, board documents, and chat messages; the Docker volume stores
 uploads and shared project files.
 
 ```text
@@ -87,7 +88,7 @@ Your browser
 Node.js 26 / Fastify
     ├── Authentication + sessions
     ├── Live collaboration (WebSocket)
-    ├── Board rooms (SQLite)
+    ├── Board rooms + chat history (SQLite)
     ├── Shared project files + uploads
     └── Built frontend
              │

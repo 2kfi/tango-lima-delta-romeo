@@ -1,5 +1,5 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
-import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from 'react'
+import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
 import { Tldraw, uniqueId, useColorMode, useEditor, useValue, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
@@ -28,6 +28,7 @@ type ProjectFile = {
 }
 
 type CanvasBackgroundMode = 'plain' | 'dots' | 'grid'
+type ChatMessage = { id: number; roomId: string; username: string; content: string; createdAt: string }
 
 const CanvasBackgroundContext = createContext<CanvasBackgroundMode>('plain')
 const CANVAS_BACKGROUND_STORAGE_KEY = 'tldr:canvas-background:'
@@ -469,7 +470,7 @@ function FileExplorer({
       <div className="explorer-heading">
         <div>
           <p className="eyebrow">PROJECT</p>
-          <h2>Workspace</h2>
+          <h2>Files</h2>
         </div>
         <div className="explorer-tools">
           <button type="button" title="New file" aria-label="New file" onClick={onCreateFile}>＋</button>
@@ -849,8 +850,190 @@ function BoardEditor({
   )
 }
 
+
+function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
+  const [messages, setMessages] = useState<ChatMessage[]>([])
+  const [draft, setDraft] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [sending, setSending] = useState(false)
+  const [error, setError] = useState('')
+  const lastMessageId = useRef(0)
+  const bottomRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    let active = true
+    let polling = false
+    lastMessageId.current = 0
+    setMessages([])
+    setLoading(true)
+    setError('')
+
+    const refresh = async (initial: boolean) => {
+      if (polling) return
+      polling = true
+      try {
+        const after = initial ? 0 : lastMessageId.current
+        const query = initial || after === 0 ? '' : '?after=' + String(after)
+        const response = await fetch('/api/chat/' + encodeURIComponent(roomId) + query, { cache: 'no-store' })
+        const data = (await response.json().catch(() => ({}))) as { messages?: ChatMessage[]; error?: string }
+        if (!response.ok || !Array.isArray(data.messages)) {
+          throw new Error(data.error || 'Unable to load chat messages.')
+        }
+        if (!active) return
+
+        if (initial) {
+          setMessages(data.messages)
+        } else if (data.messages.length > 0) {
+          setMessages((current) => {
+            const combined = new Map<number, ChatMessage>()
+            for (const message of current) combined.set(message.id, message)
+            for (const message of data.messages ?? []) combined.set(message.id, message)
+            return Array.from(combined.values()).sort((a, b) => a.id - b.id).slice(-100)
+          })
+        }
+
+        if (data.messages.length > 0) {
+          lastMessageId.current = Math.max(lastMessageId.current, ...data.messages.map((message) => message.id))
+        }
+        setError('')
+      } catch (cause) {
+        if (active) setError(cause instanceof Error ? cause.message : 'Unable to load chat messages.')
+      } finally {
+        polling = false
+        if (active) setLoading(false)
+      }
+    }
+
+    void refresh(true)
+    const interval = window.setInterval(() => { void refresh(false) }, 2500)
+    return () => {
+      active = false
+      window.clearInterval(interval)
+    }
+  }, [roomId])
+
+  useEffect(() => {
+    bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' })
+  }, [messages])
+
+  async function sendMessage(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const content = draft.trim()
+    if (!content || sending) return
+
+    setSending(true)
+    setError('')
+    try {
+      const response = await fetch('/api/chat/' + encodeURIComponent(roomId), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ content }),
+      })
+      const data = (await response.json().catch(() => ({}))) as { message?: ChatMessage; error?: string }
+      if (!response.ok || !data.message) throw new Error(data.error || 'Unable to send this message.')
+
+      const saved = data.message
+      lastMessageId.current = Math.max(lastMessageId.current, saved.id)
+      setMessages((current) => {
+        const combined = current.filter((message) => message.id !== saved.id)
+        combined.push(saved)
+        return combined.sort((a, b) => a.id - b.id).slice(-100)
+      })
+      setDraft('')
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to send this message.')
+    } finally {
+      setSending(false)
+    }
+  }
+
+  const roomLabel = roomId === 'workspace' ? 'Workspace chat' : 'Board ' + roomId.slice(0, 6)
+
+  return (
+    <section className="chat-panel" aria-label="Shared chat">
+      <div className="chat-room-meta">
+        <span className="chat-room-mark" aria-hidden="true">#</span>
+        <div>
+          <strong>{roomLabel}</strong>
+          <span>Shared with everyone in this workspace</span>
+        </div>
+      </div>
+      {error && <p className="chat-error" role="status">{error}</p>}
+      <div className="chat-messages" aria-live="polite" aria-relevant="additions text">
+        {loading ? (
+          <p className="chat-state">Loading conversation…</p>
+        ) : messages.length === 0 ? (
+          <div className="chat-empty">
+            <span className="chat-empty-mark" aria-hidden="true">✳</span>
+            <strong>Start the conversation</strong>
+            <p>Share a thought, ask a question, or leave a note for the team.</p>
+          </div>
+        ) : messages.map((message) => {
+          const mine = message.username === username
+          return (
+            <article className={'chat-message' + (mine ? ' is-mine' : '')} key={message.id}>
+              <div className="chat-message-meta">
+                <strong>{mine ? 'You' : message.username}</strong>
+                <time dateTime={message.createdAt}>
+                  {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
+                </time>
+              </div>
+              <p>{message.content}</p>
+            </article>
+          )
+        })}
+        <div ref={bottomRef} />
+      </div>
+      <form className="chat-composer" onSubmit={(event) => void sendMessage(event)}>
+        <textarea
+          aria-label="Write a chat message"
+          placeholder="Write a message…"
+          rows={3}
+          maxLength={2000}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+          onKeyDown={(event: ReactKeyboardEvent<HTMLTextAreaElement>) => {
+            if (event.key === 'Enter' && !event.shiftKey) {
+              event.preventDefault()
+              event.currentTarget.form?.requestSubmit()
+            }
+          }}
+        />
+        <div className="chat-composer-footer">
+          <span>Enter to send · Shift + Enter for a new line</span>
+          <button type="submit" disabled={!draft.trim() || sending}>{sending ? 'Sending…' : 'Send ↑'}</button>
+        </div>
+      </form>
+    </section>
+  )
+}
+
+function WorkspaceDock({
+  roomId,
+  username,
+  onClose,
+}: {
+  roomId: string
+  username: string
+  onClose: () => void
+}) {
+  return (
+    <aside className="workspace-dock" aria-label="Board chat">
+      <header className="dock-heading">
+        <div>
+          <p className="eyebrow">CONVERSATION</p>
+          <strong>Team chat</strong>
+        </div>
+        <button type="button" className="dock-close" aria-label="Close chat" onClick={onClose}>×</button>
+      </header>
+      <ChatPanel roomId={roomId} username={username} />
+    </aside>
+  )
+}
+
 function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
   const roomId = getRoomId()
+  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1021px)').matches)
   const [files, setFiles] = useState<ProjectFile[]>([])
   const [boards, setBoards] = useState<SavedBoard[]>([])
   const [filesLoading, setFilesLoading] = useState(true)
@@ -859,7 +1042,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [boardsError, setBoardsError] = useState('')
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [activeDirectory, setActiveDirectory] = useState('')
-  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 821px)').matches)
+  const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 1180px)').matches)
   const [notice, setNotice] = useState('')
 
   const refreshFiles = useCallback(async () => {
@@ -1014,16 +1197,55 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const openFile = useCallback((path: string) => {
     setSelectedFile(path)
     setActiveDirectory(fileParent(path))
-    setExplorerOpen(false)
+    if (window.matchMedia('(max-width: 1020px)').matches) setExplorerOpen(false)
   }, [])
 
   return (
-    <main className="workspace-shell">
-      {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file explorer" onClick={() => setExplorerOpen(false)} />}
-      <div className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')}>
+    <main className={'workspace-shell' + (dockOpen ? ' is-dock-open' : ' is-dock-closed')}>
+      {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file browser" onClick={() => setExplorerOpen(false)} />}
+      <aside className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and files">
         <div className="sidebar-brand">
           <span className="brand-mark">TLD</span>
           <span>Tango Lima Delta Romeo</span>
+        </div>
+        <nav className="sidebar-navigation" aria-label="Main navigation">
+          <button type="button" className="sidebar-nav-item" onClick={returnToBoards}>
+            <span aria-hidden="true">▦</span> All boards
+          </button>
+          <button type="button" className="sidebar-nav-item" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>
+            <span aria-hidden="true">▤</span> Project files
+          </button>
+          <button type="button" className="sidebar-nav-item" onClick={() => { setExplorerOpen(false); setDockOpen(true) }}>
+            <span aria-hidden="true">◌</span> Team chat
+          </button>
+        </nav>
+        <div className="sidebar-board-section">
+          <div className="sidebar-section-heading">
+            <span>BOARDS</span>
+            <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}>＋</button>
+          </div>
+          {boardsLoading && boards.length === 0 ? (
+            <p className="sidebar-list-state">Loading boards…</p>
+          ) : boardsError ? (
+            <button type="button" className="sidebar-list-state sidebar-list-retry" onClick={() => void refreshBoards()}>Retry loading boards</button>
+          ) : boards.length === 0 ? (
+            <p className="sidebar-list-state">Your boards will appear here.</p>
+          ) : (
+            <div className="sidebar-board-list">
+              {boards.slice(0, 40).map((board) => (
+                <button
+                  key={board.id}
+                  type="button"
+                  className={'sidebar-board-item' + (roomId === board.id ? ' is-current' : '')}
+                  onClick={() => openBoard(board.id)}
+                  title={board.name}
+                >
+                  <span className="sidebar-board-dot" aria-hidden="true" />
+                  <span>{board.name}</span>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
         {filesLoading && files.length === 0 ? (
           <div className="explorer-loading">Loading files…</div>
@@ -1050,11 +1272,11 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           <span className="sidebar-username">{user.username}</span>
           <button type="button" onClick={() => void handleLogout()}>Sign out</button>
         </div>
-      </div>
+      </aside>
 
       <div className="workspace-main">
         <header className="workspace-topbar">
-          <button className="mobile-explorer-toggle" type="button" aria-label="Toggle file explorer" onClick={() => setExplorerOpen((value) => !value)}>☰</button>
+          <button className="mobile-explorer-toggle" type="button" aria-label="Open file browser" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>☰</button>
           <div className="workspace-breadcrumb">
             <span>Workspace</span>
             <span className="breadcrumb-separator">/</span>
@@ -1062,7 +1284,11 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </div>
           <div className="workspace-topbar-actions">
             {roomId && <button className="workspace-quiet-button" type="button" onClick={returnToBoards}>All boards</button>}
-            {!roomId && selectedFile && <button className="workspace-quiet-button" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
+            {!roomId && selectedFile && <button className="workspace-quiet-button mobile-back-to-boards" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
+            <button className="workspace-quiet-button workspace-panel-toggle mobile-chat-toggle" type="button" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
+              {dockOpen ? 'Hide chat' : 'Chat'}
+            </button>
+            <button className="workspace-quiet-button mobile-account-action" type="button" onClick={() => void handleLogout()}>Sign out</button>
             <button className="workspace-primary-button topbar-new-board" type="button" onClick={createBoard}>＋ New board</button>
           </div>
         </header>
@@ -1084,6 +1310,15 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           )}
         </div>
       </div>
+
+      {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
+      {dockOpen && (
+        <WorkspaceDock
+          roomId={roomId ?? 'workspace'}
+          username={user.username}
+          onClose={() => setDockOpen(false)}
+        />
+      )}
       {notice && <div className="workspace-toast" role="status">{notice}</div>}
     </main>
   )
