@@ -8,6 +8,15 @@ added for shared boards and local file storage.
 > This is an independent community project. It is not affiliated with or
 > endorsed by tldraw Inc.
 
+The frontend starter is the official **basic** template. Its scaffold command is:
+
+```sh
+npm create tldraw@latest . -- --template basic
+```
+
+The Node sync backend, Docker deployment, persistent storage, and plugin
+extension points are added on top of that starter.
+
 ## What it includes
 
 - The full tldraw editor UI and canvas tools.
