@@ -20,6 +20,7 @@ type AuthStatus = {
   authenticated: boolean
   user: AuthUser | null
   registrationEnabled: boolean
+  setupTokenConfigured: boolean
 }
 
 type SavedBoard = {
@@ -46,6 +47,7 @@ function AuthScreen({
   const [mode, setMode] = useState<AuthMode>(status.setupRequired ? 'setup' : 'login')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
+  const [setupToken, setSetupToken] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -66,7 +68,11 @@ function AuthScreen({
         method: 'POST',
         credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
+        body: JSON.stringify({
+          username,
+          password,
+          ...(mode === 'setup' ? { setupToken } : {}),
+        }),
       })
 
       const result = (await response.json().catch(() => ({}))) as { error?: string }
@@ -120,6 +126,28 @@ function AuthScreen({
             placeholder="your-username"
           />
 
+          {mode === 'setup' && (
+            <>
+              <label htmlFor="auth-setup-token">Initial setup token</label>
+              <input
+                id="auth-setup-token"
+                name="setupToken"
+                type="password"
+                autoComplete="off"
+                required
+                value={setupToken}
+                onChange={(event) => setSetupToken(event.target.value)}
+                placeholder="Token from your server .env file"
+              />
+              {!status.setupTokenConfigured && (
+                <p className="auth-error" role="alert">
+                  The server owner must set SETUP_TOKEN to a random value of at least 32 characters
+                  before first-run setup can continue.
+                </p>
+              )}
+            </>
+          )}
+
           <label htmlFor="auth-password">Password</label>
           <input
             id="auth-password"
@@ -140,7 +168,11 @@ function AuthScreen({
 
           {error && <p className="auth-error" role="alert">{error}</p>}
 
-          <button className="primary-button auth-submit" type="submit" disabled={submitting}>
+          <button
+            className="primary-button auth-submit"
+            type="submit"
+            disabled={submitting || (mode === 'setup' && !status.setupTokenConfigured)}
+          >
             {submitting
               ? 'Please wait…'
               : mode === 'setup'
