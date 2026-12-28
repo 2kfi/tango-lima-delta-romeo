@@ -1017,6 +1017,7 @@ function WorkspaceDock({
   files,
   filesLoading,
   filesError,
+  onRefreshFiles,
   selectedFile,
   activeDirectory,
   onSelectFile,
@@ -1034,6 +1035,7 @@ function WorkspaceDock({
   files: ProjectFile[]
   filesLoading: boolean
   filesError: string
+  onRefreshFiles: () => void
   selectedFile: string | null
   activeDirectory: string
   onSelectFile: (path: string) => void
@@ -1081,7 +1083,7 @@ function WorkspaceDock({
         ) : filesError ? (
           <div className="explorer-load-error">
             <p>{filesError}</p>
-            <button type="button" onClick={() => window.location.reload()}>Retry</button>
+            <button type="button" onClick={onRefreshFiles}>Retry</button>
           </div>
         ) : (
           <FileExplorer
@@ -1336,7 +1338,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </div>
           <div className="workspace-topbar-actions">
             {roomId && <button className="workspace-quiet-button" type="button" onClick={returnToBoards}>All boards</button>}
-            {!roomId && selectedFile && <button className="workspace-quiet-button" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
+            {!roomId && selectedFile && <button className="workspace-quiet-button mobile-back-to-boards" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
             <button className="workspace-quiet-button workspace-panel-toggle" type="button" onClick={() => setDockOpen((value) => !value)}>
               {dockOpen ? 'Hide panel' : 'Chat & files'}
             </button>
@@ -1373,6 +1375,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         files={files}
         filesLoading={filesLoading}
         filesError={filesError}
+        onRefreshFiles={() => void refreshFiles()}
         selectedFile={selectedFile}
         activeDirectory={activeDirectory}
         onSelectFile={openFile}
