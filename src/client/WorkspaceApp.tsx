@@ -1043,7 +1043,6 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [activeDirectory, setActiveDirectory] = useState('')
   const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 1180px)').matches)
-  const [dockTab, setDockTab] = useState<'chat' | 'files'>('chat')
   const [notice, setNotice] = useState('')
 
   const refreshFiles = useCallback(async () => {
