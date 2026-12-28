@@ -28,11 +28,11 @@ Background preferences are local to the browser and saved per board. They are
 not synced as part of the shared board document, so collaborators can choose
 different backgrounds while editing the same board.
 
-## Right-side workspace dock
+## Side-by-side collaboration panels
 
-The right dock keeps the conversation and project assets beside the active board.
-Use the **Chat** and **Files** tabs to switch between the two panels without
-leaving the canvas. On narrower screens, open the dock from the top bar.
+The project file browser stays open on the left of the canvas, and the chat
+stays open on the right on wider screens. The panels can be opened separately
+as drawers on smaller screens.
 
 Chat is scoped to the current board, so each board has its own conversation.
 The boards home has a separate **Workspace chat** for general team messages.
@@ -43,7 +43,7 @@ seconds; chat does not require a separate WebSocket service.
 ## Project explorer
 
 The Explorer is shared across the instance's authenticated users and lives in
-the dock's **Files** tab. It supports:
+the left sidebar. It supports:
 
 - Nested folders and file browsing.
 - Uploading files and creating folders.
