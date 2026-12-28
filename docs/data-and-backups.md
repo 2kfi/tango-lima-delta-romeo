@@ -28,12 +28,19 @@ cd ~/TLDR
 docker compose stop
 mkdir -p backups
 BACKUP="tldr-board-data-$(date +%F-%H%M%S).tar.gz"
-docker run --rm \
+
+if docker run --rm \
   -v tldr-board-data:/data:ro \
   -v "$PWD/backups:/backups" \
   alpine:latest \
   tar -czf "/backups/$BACKUP" -C /data .
-docker compose start
+then
+  docker compose start
+else
+  docker compose start
+  echo "Backup failed; the app has been started again." >&2
+  exit 1
+fi
 ```
 
 The archive is written to `~/TLDR/backups/`. Check that it exists and is
