@@ -37,5 +37,8 @@ jobs:
       - name: Type-check and build
         run: npm run build
 
+      - name: Validate quick-start installer syntax
+        run: bash -n scripts/install.sh
+
       - name: Build production container
         run: docker build --tag tldr-board:ci .

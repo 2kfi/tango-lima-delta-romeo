@@ -1,3 +1,5 @@
+name: tldr-board
+
 services:
   app:
     image: ghcr.io/2kfi/tango-lima-delta-romeo:${IMAGE_TAG:-latest}
