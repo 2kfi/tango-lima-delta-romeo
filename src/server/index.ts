@@ -1,5 +1,6 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { createHash, timingSafeEqual } from 'node:crypto'
+import { DatabaseSync } from 'node:sqlite'
 import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -20,6 +21,7 @@ import {
 } from './auth.js'
 import { makeOrLoadRoom } from './rooms.js'
 import { projectFileRoutes } from './project-files.js'
+import { createChatStore, normalizeChatContent, normalizeChatRoomId } from './chat.js'
 
 const HOST = process.env.HOST ?? '0.0.0.0'
 const PORT = Number(process.env.PORT ?? 3000)
@@ -38,6 +40,7 @@ const TRUST_PROXY = process.env.TRUST_PROXY?.trim() || false
 // Create data files with owner-only permissions inside the container volume.
 process.umask(0o077)
 const auth = createAuthStore(DATA_DIR)
+const chat = createChatStore(DATA_DIR)
 
 const MIME_TYPES: Record<string, string> = {
   '.gif': 'image/gif',
@@ -189,6 +192,9 @@ function validSetupToken(value: unknown): boolean {
 }
 
 app.addContentTypeParser('*', (_request, _payload, done) => done(null))
+app.addHook('onClose', async () => {
+  chat.close()
+})
 
 app.get('/healthz', async () => ({ status: 'ok' }))
 
@@ -316,6 +322,58 @@ app.post('/api/auth/logout', { bodyLimit: 1024, preHandler: requireSameOrigin },
   clearSessionCookie(reply)
   return reply.code(204).send()
 })
+
+
+// Board and workspace chat are stored in a small local SQLite database.
+app.get<{
+  Params: { roomId: string }
+  Querystring: { after?: string }
+}>('/api/chat/:roomId', { preHandler: requireAuth }, async (request, reply) => {
+  const roomId = normalizeChatRoomId(request.params.roomId)
+  if (!roomId) return reply.code(400).send({ error: 'Invalid chat room.' })
+
+  let after: number | undefined
+  if (request.query.after !== undefined) {
+    after = Number(request.query.after)
+    if (!Number.isSafeInteger(after) || after < 0) {
+      return reply.code(400).send({ error: 'Invalid message cursor.' })
+    }
+  }
+
+  return { messages: chat.list(roomId, after) }
+})
+
+app.post<{
+  Params: { roomId: string }
+  Body: { content?: unknown }
+}>(
+  '/api/chat/:roomId',
+  {
+    preHandler: [requireSameOrigin, requireAuth],
+    bodyLimit: 8 * 1024,
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+  },
+  async (request, reply) => {
+    const roomId = normalizeChatRoomId(request.params.roomId)
+    if (!roomId) return reply.code(400).send({ error: 'Invalid chat room.' })
+
+    const content = normalizeChatContent(request.body?.content)
+    if (!content) {
+      return reply.code(400).send({ error: 'Messages must contain 1–2000 characters.' })
+    }
+
+    const user = getCurrentUser(request)
+    if (!user) return reply.code(401).send({ error: 'Authentication required' })
+
+    try {
+      const message = chat.send(roomId, user.username, content)
+      return reply.code(201).send({ message })
+    } catch (error) {
+      request.log.error(error)
+      return reply.code(500).send({ error: 'Unable to save this message.' })
+    }
+  }
+)
 
 app.get('/api/config', { preHandler: requireAuth }, async () => ({
   licenseKey: process.env.TLDRAW_LICENSE_KEY ?? '',
