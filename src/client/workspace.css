@@ -3102,3 +3102,179 @@ button {
     flex-basis: 46px;
   }
 }
+
+
+/* Platform design skill application: keyboard access, touch sizing, and adaptive tablet layouts. */
+.workspace-skip-link {
+  position: fixed;
+  z-index: 10000;
+  inset-block-start: -5rem;
+  inset-inline-start: 1rem;
+  padding: 0.75rem 1rem;
+  border: 1px solid #cfd8cc;
+  border-radius: 0.7rem;
+  background: #fffefa;
+  color: #25372e;
+  font-size: 0.9rem;
+  font-weight: 700;
+  box-shadow: 0 4px 18px rgb(30 40 30 / 18%);
+}
+
+.workspace-skip-link:focus {
+  inset-block-start: max(0.75rem, env(safe-area-inset-top));
+}
+
+.workspace-shell :where(button, a, input, textarea, select, [tabindex]):focus-visible {
+  outline: 3px solid #49664f !important;
+  outline-offset: 2px;
+}
+
+.workspace-shell :where(button, a) {
+  touch-action: manipulation;
+}
+
+.explorer-row:focus-within {
+  background: #f1f4ef;
+}
+
+@media (pointer: coarse) {
+  .workspace-shell :where(
+    .workspace-topbar button,
+    .sidebar-nav-item,
+    .sidebar-board-item,
+    .explorer-tools button,
+    .explorer-entry,
+    .explorer-delete,
+    .explorer-add-to-board,
+    .chat-composer-footer button,
+    .dock-close,
+    .mobile-explorer-toggle,
+    .mobile-chat-toggle,
+    .dock-tabs button
+  ) {
+    min-width: 48px;
+    min-height: 48px;
+  }
+
+  .explorer-add-to-board {
+    width: 48px;
+    flex-basis: 48px;
+  }
+
+  .chat-composer textarea {
+    min-height: 96px;
+    font-size: 16px;
+  }
+}
+
+/*
+ * Tablet landscape / wide split-view: keep the file and board navigation in
+ * reach, reserve the canvas as the primary surface, and present chat as a
+ * temporary inspector instead of collapsing the entire app into phone mode.
+ */
+@media (min-width: 961px) and (max-width: 1180px) {
+  .workspace-shell,
+  .workspace-shell.is-dock-closed {
+    display: grid;
+    grid-template-columns: 216px minmax(0, 1fr);
+  }
+
+  .workspace-sidebar {
+    position: relative;
+    inset: auto;
+    display: flex;
+    width: auto;
+    height: 100%;
+    min-height: 0;
+    transform: none;
+    transition: none;
+    box-shadow: none;
+  }
+
+  .workspace-sidebar.is-open {
+    transform: none;
+  }
+
+  .workspace-backdrop {
+    display: none !important;
+  }
+
+  .workspace-main {
+    width: auto;
+    min-width: 0;
+    height: 100dvh;
+    grid-template-rows: 58px minmax(0, 1fr);
+  }
+
+  .mobile-explorer-toggle {
+    display: none;
+  }
+
+  .workspace-dock,
+  .workspace-shell.is-dock-closed .workspace-dock {
+    position: fixed;
+    z-index: 46;
+    inset-block: 58px 0;
+    inset-inline-end: 0;
+    display: grid;
+    width: min(390px, 42vw);
+    border-inline-start: 1px solid #e8e5dd;
+    box-shadow: -16px 0 42px rgb(39 42 35 / 16%);
+    transform: translateX(105%);
+    transition: transform 180ms ease;
+  }
+
+  .workspace-shell.is-dock-open .workspace-dock {
+    transform: translateX(0);
+  }
+
+  .workspace-dock-backdrop {
+    position: fixed;
+    z-index: 45;
+    inset: 58px 0 0;
+    display: block;
+    border: 0;
+    background: rgb(39 42 35 / 25%);
+  }
+}
+
+@media (max-width: 1180px) {
+  .workspace-topbar {
+    padding-inline-start: max(8px, env(safe-area-inset-left));
+    padding-inline-end: max(8px, env(safe-area-inset-right));
+  }
+
+  .workspace-dock {
+    padding-block-end: env(safe-area-inset-bottom);
+  }
+
+  [dir="rtl"] .workspace-sidebar {
+    transform: translateX(105%);
+  }
+
+  [dir="rtl"] .workspace-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  [dir="rtl"] .workspace-dock,
+  [dir="rtl"] .workspace-shell.is-dock-closed .workspace-dock {
+    transform: translateX(-105%);
+  }
+
+  [dir="rtl"] .workspace-shell.is-dock-open .workspace-dock {
+    transform: translateX(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-sidebar,
+  .workspace-dock {
+    transition: none !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .workspace-shell :where(button, a, input, textarea, select, [tabindex]):focus-visible {
+    outline-color: Highlight !important;
+  }
+}
