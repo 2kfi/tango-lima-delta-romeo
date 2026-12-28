@@ -228,6 +228,7 @@ export function createAuthStore(dataDirectory: string) {
     getSessionUser,
     getSession,
     revokeSession,
+    close: () => db.close(),
   }
 }
 
