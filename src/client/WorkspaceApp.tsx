@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, uniqueId, useColorMode, useEditor, useValue, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, createShapeId, startEditingShapeWithRichText, toRichText, uniqueId, useColorMode, useEditor, useValue, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -29,6 +29,7 @@ type ProjectFile = {
 
 type CanvasBackgroundMode = 'plain' | 'dots' | 'grid'
 type ChatMessage = { id: number; roomId: string; username: string; content: string; createdAt: string }
+type BoardFileInsertHandler = (path: string) => void
 
 const CanvasBackgroundContext = createContext<CanvasBackgroundMode>('plain')
 const CANVAS_BACKGROUND_STORAGE_KEY = 'tldr:canvas-background:'
@@ -377,6 +378,7 @@ function FileExplorer({
   onCreateFile,
   onCreateFolder,
   onDelete,
+  onAddToBoard,
 }: {
   files: ProjectFile[]
   selectedPath: string | null
@@ -387,6 +389,7 @@ function FileExplorer({
   onCreateFile: () => void
   onCreateFolder: () => void
   onDelete: (path: string) => void
+  onAddToBoard?: (path: string) => void
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['']))
   const inputRef = useRef<HTMLInputElement>(null)
@@ -447,6 +450,17 @@ function FileExplorer({
               </span>
               <span className="explorer-entry-name">{file.name}</span>
             </button>
+            {!file.isDirectory && onAddToBoard && (
+              <button
+                className="explorer-add-to-board"
+                type="button"
+                aria-label={'Add ' + file.name + ' to board'}
+                title="Add to board"
+                onClick={(event) => { event.stopPropagation(); onAddToBoard(file.path) }}
+              >
+                ＋
+              </button>
+            )}
             <button
               className="explorer-delete"
               type="button"
@@ -710,18 +724,54 @@ function FileEditor({
   )
 }
 
+type WorkshopTemplateId = 'brainstorm' | 'retrospective' | 'sprint'
+
+const WORKSHOP_TEMPLATES: Record<WorkshopTemplateId, {
+  sections: Array<{ name: string; color: 'blue' | 'green' | 'orange'; prompts: Array<{ text: string; color: 'yellow' | 'blue' | 'green' | 'orange' }> }>
+}> = {
+  brainstorm: {
+    sections: [
+      { name: 'Ideas', color: 'blue', prompts: [{ text: 'What could we try?', color: 'yellow' }, { text: 'Think bigger. What if…', color: 'orange' }] },
+      { name: 'Questions', color: 'green', prompts: [{ text: 'What do we need to learn?', color: 'blue' }, { text: 'What is still unclear?', color: 'yellow' }] },
+      { name: 'Constraints', color: 'orange', prompts: [{ text: 'What should we keep in mind?', color: 'green' }, { text: 'What might get in the way?', color: 'orange' }] },
+    ],
+  },
+  retrospective: {
+    sections: [
+      { name: 'Went well', color: 'green', prompts: [{ text: 'What should we keep doing?', color: 'green' }, { text: 'What are we proud of?', color: 'yellow' }] },
+      { name: 'Could improve', color: 'orange', prompts: [{ text: 'What felt harder than it needed to?', color: 'orange' }, { text: 'What should change?', color: 'yellow' }] },
+      { name: 'Actions', color: 'blue', prompts: [{ text: 'What will we try next?', color: 'blue' }, { text: 'Who will take the lead?', color: 'green' }] },
+    ],
+  },
+  sprint: {
+    sections: [
+      { name: 'Goals', color: 'blue', prompts: [{ text: 'What does success look like?', color: 'blue' }, { text: 'What is the main outcome?', color: 'yellow' }] },
+      { name: 'Tasks', color: 'green', prompts: [{ text: 'Break the work into small steps.', color: 'green' }, { text: 'Who is working on this?', color: 'yellow' }] },
+      { name: 'Risks & questions', color: 'orange', prompts: [{ text: 'What could block us?', color: 'orange' }, { text: 'What do we need to decide?', color: 'yellow' }] },
+    ],
+  },
+}
+
 function BoardEditor({
   roomId,
   onCopyLink,
+  onInsertFileReady,
 }: {
   roomId: string
   onCopyLink: () => void
+  onInsertFileReady: (handler: BoardFileInsertHandler | null) => void
 }) {
   const store = useSync({
     uri: window.location.origin + '/connect/' + roomId,
     assets: multiplayerAssets,
   })
   const editorRef = useRef<Editor | null>(null)
+  const stageRef = useRef<HTMLDivElement | null>(null)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [timerOpen, setTimerOpen] = useState(false)
+  const [timerMinutes, setTimerMinutes] = useState(5)
+  const [timerRemaining, setTimerRemaining] = useState(5 * 60)
+  const [timerRunning, setTimerRunning] = useState(false)
   const [licenseKey, setLicenseKey] = useState<string | null>(null)
   const [configFailed, setConfigFailed] = useState(false)
   const [dropActive, setDropActive] = useState(false)
@@ -736,6 +786,18 @@ function BoardEditor({
     editorRef.current = editor
     mountPlugins(editor)
   }, [])
+
+  useEffect(() => {
+    if (!timerRunning) return
+    const interval = window.setInterval(() => {
+      setTimerRemaining((current) => Math.max(0, current - 1))
+    }, 1000)
+    return () => window.clearInterval(interval)
+  }, [timerRunning])
+
+  useEffect(() => {
+    if (timerRemaining === 0) setTimerRunning(false)
+  }, [timerRemaining])
 
   useEffect(() => {
     try {
@@ -761,6 +823,108 @@ function BoardEditor({
       })
     return () => { cancelled = true }
   }, [])
+
+  const getCanvasCenter = useCallback((editor: Editor) => {
+    const bounds = stageRef.current?.getBoundingClientRect()
+    const screenPoint = bounds
+      ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+    return editor.screenToPage(screenPoint)
+  }, [])
+
+  const addStickyNote = useCallback(() => {
+    const editor = editorRef.current
+    if (!editor) return
+    const point = getCanvasCenter(editor)
+    const noteId = createShapeId()
+    editor.createShape({
+      id: noteId,
+      type: 'note',
+      x: point.x - 100,
+      y: point.y - 90,
+      props: {
+        color: 'yellow',
+        labelColor: 'black',
+        richText: toRichText('Add your idea…'),
+        size: 'm',
+        font: 'sans',
+        align: 'middle',
+        verticalAlign: 'middle',
+      },
+    })
+    editor.select(noteId)
+    startEditingShapeWithRichText(editor, noteId)
+  }, [getCanvasCenter])
+
+  const addSectionFrame = useCallback(() => {
+    const editor = editorRef.current
+    if (!editor) return
+    const point = getCanvasCenter(editor)
+    const frameId = createShapeId()
+    editor.createShape({
+      id: frameId,
+      type: 'frame',
+      x: point.x - 360,
+      y: point.y - 220,
+      props: { w: 720, h: 440, name: 'New section', color: 'blue' },
+    })
+    editor.select(frameId)
+  }, [getCanvasCenter])
+
+  const addWorkshopTemplate = useCallback((templateId: WorkshopTemplateId) => {
+    const editor = editorRef.current
+    if (!editor) return
+    const template = WORKSHOP_TEMPLATES[templateId]
+    const point = getCanvasCenter(editor)
+    const frameWidth = 284
+    const frameHeight = 430
+    const frameGap = 26
+    const totalWidth = template.sections.length * frameWidth + (template.sections.length - 1) * frameGap
+    const startX = point.x - totalWidth / 2
+    const startY = point.y - frameHeight / 2
+
+    template.sections.forEach((section, index) => {
+      const frameId = createShapeId()
+      editor.createShape({
+        id: frameId,
+        type: 'frame',
+        x: startX + index * (frameWidth + frameGap),
+        y: startY,
+        props: { w: frameWidth, h: frameHeight, name: section.name, color: section.color },
+      })
+
+      section.prompts.forEach((prompt, promptIndex) => {
+        editor.createShape({
+          id: createShapeId(),
+          type: 'note',
+          parentId: frameId,
+          x: 22,
+          y: 68 + promptIndex * 152,
+          props: {
+            color: prompt.color,
+            labelColor: 'black',
+            richText: toRichText(prompt.text),
+            size: 'm',
+            font: 'sans',
+            align: 'middle',
+            verticalAlign: 'middle',
+          },
+        })
+      })
+    })
+
+    setTemplatesOpen(false)
+    editor.zoomToFit({ animation: { duration: 240 } })
+  }, [getCanvasCenter])
+
+  const setTimerPreset = useCallback((minutes: number) => {
+    setTimerMinutes(minutes)
+    setTimerRemaining(minutes * 60)
+    setTimerRunning(false)
+  }, [])
+
+  const formattedTimer = String(Math.floor(timerRemaining / 60)).padStart(2, '0') + ':' +
+    String(timerRemaining % 60).padStart(2, '0')
 
   const handleCanvasDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
     const path = event.dataTransfer.getData(FILE_DRAG_TYPE)
@@ -794,6 +958,45 @@ function BoardEditor({
       }
     })()
   }, [])
+  const addProjectFileToCanvas = useCallback(async (path: string) => {
+    const editor = editorRef.current
+    if (!editor) {
+      setDropError('The board is still starting. Try again in a moment.')
+      return
+    }
+
+    const bounds = stageRef.current?.getBoundingClientRect()
+    const screenPoint = bounds
+      ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
+      : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
+    const point = editor.screenToPage(screenPoint)
+
+    try {
+      const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
+      if (!response.ok) throw new Error('Unable to load the project file.')
+      const blob = await response.blob()
+      const fileName = path.split('/').at(-1) ?? 'project-file'
+      const extension = fileExtension(path)
+      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov'].includes(extension)) {
+        const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
+        await editor.putExternalContent({ type: 'files', files: [file], point })
+      } else if (isTextFile(path)) {
+        const text = await blob.text()
+        await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + text, point })
+      } else {
+        await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point })
+      }
+      setDropError('')
+    } catch (cause) {
+      setDropError(cause instanceof Error ? cause.message : 'Unable to add this file to the board.')
+    }
+  }, [])
+
+  useEffect(() => {
+    onInsertFileReady((path) => { void addProjectFileToCanvas(path) })
+    return () => onInsertFileReady(null)
+  }, [addProjectFileToCanvas, onInsertFileReady])
+
 
   if (licenseKey === null) return <div className="canvas-loading">Starting your board…</div>
   if (configFailed && import.meta.env.PROD) {
@@ -811,6 +1014,7 @@ function BoardEditor({
 
   return (
     <div
+      ref={stageRef}
       className={'canvas-stage' + (dropActive ? ' is-file-drop-active' : '')}
       onDragOver={(event) => {
         if (Array.from(event.dataTransfer.types).includes(FILE_DRAG_TYPE)) {
@@ -841,9 +1045,69 @@ function BoardEditor({
       {dropActive && <div className="canvas-drop-overlay" aria-hidden="true"><span>Drop into board</span></div>}
       {dropError && <div className="workspace-toast" role="status">{dropError}</div>}
       <CanvasBackgroundPicker mode={backgroundMode} onChange={setBackgroundMode} />
+      <div className="canvas-workshop-tools" role="toolbar" aria-label="Workshop tools">
+        <button className="canvas-tool-primary" type="button" onClick={addStickyNote}>＋ Sticky note</button>
+        <button type="button" onClick={addSectionFrame}>▣ Section</button>
+        <div className="canvas-tool-menu">
+          <button type="button" aria-expanded={templatesOpen} onClick={() => { setTemplatesOpen((value) => !value); setTimerOpen(false) }}>Templates ▾</button>
+          {templatesOpen && (
+            <div className="canvas-tool-popover template-popover">
+              <p className="eyebrow">START WITH A WORKSHOP</p>
+              <button type="button" onClick={() => addWorkshopTemplate('brainstorm')}>
+                <strong>Brainstorm</strong>
+                <span>Collect ideas, questions, and constraints.</span>
+              </button>
+              <button type="button" onClick={() => addWorkshopTemplate('retrospective')}>
+                <strong>Retrospective</strong>
+                <span>Reflect, improve, and choose next actions.</span>
+              </button>
+              <button type="button" onClick={() => addWorkshopTemplate('sprint')}>
+                <strong>Sprint planning</strong>
+                <span>Align goals, tasks, and risks.</span>
+              </button>
+            </div>
+          )}
+        </div>
+        <button type="button" onClick={() => editorRef.current?.zoomToFit({ animation: { duration: 240 } })}>Fit board</button>
+        <div className="canvas-tool-menu">
+          <button type="button" aria-expanded={timerOpen} onClick={() => { setTimerOpen((value) => !value); setTemplatesOpen(false) }}>
+            Timer {timerRunning ? '· ' + formattedTimer : ''}
+          </button>
+          {timerOpen && (
+            <section className="canvas-tool-popover timer-popover" aria-label="Session timer">
+              <div className="timer-popover-heading">
+                <div>
+                  <strong>Session timer</strong>
+                  <span>Local to this device</span>
+                </div>
+                <output aria-live="off">{formattedTimer}</output>
+              </div>
+              <div className="timer-presets" aria-label="Timer duration">
+                {[5, 10, 15].map((minutes) => (
+                  <button
+                    key={minutes}
+                    type="button"
+                    className={timerMinutes === minutes ? 'is-selected' : ''}
+                    aria-pressed={timerMinutes === minutes}
+                    onClick={() => setTimerPreset(minutes)}
+                  >
+                    {minutes} min
+                  </button>
+                ))}
+              </div>
+              <div className="timer-actions">
+                <button type="button" className="timer-start" disabled={timerRemaining === 0} onClick={() => setTimerRunning((value) => !value)}>
+                  {timerRunning ? 'Pause' : 'Start'}
+                </button>
+                <button type="button" onClick={() => { setTimerRunning(false); setTimerRemaining(timerMinutes * 60) }}>Reset</button>
+              </div>
+            </section>
+          )}
+        </div>
+      </div>
       <div className="canvas-quick-actions">
         <button type="button" onClick={returnToBoards}>All boards</button>
-        <button type="button" onClick={onCopyLink}>Copy board link</button>
+        <button type="button" onClick={onCopyLink}>Share board</button>
         <button type="button" onClick={() => openBoard(uniqueId())}>New board</button>
       </div>
     </div>
@@ -1033,7 +1297,7 @@ function WorkspaceDock({
 
 function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
   const roomId = getRoomId()
-  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1021px)').matches)
+  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
   const [files, setFiles] = useState<ProjectFile[]>([])
   const [boards, setBoards] = useState<SavedBoard[]>([])
   const [filesLoading, setFilesLoading] = useState(true)
@@ -1042,8 +1306,9 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [boardsError, setBoardsError] = useState('')
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [activeDirectory, setActiveDirectory] = useState('')
-  const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 1180px)').matches)
+  const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
   const [notice, setNotice] = useState('')
+  const fileInsertHandler = useRef<BoardFileInsertHandler | null>(null)
 
   const refreshFiles = useCallback(async () => {
     setFilesLoading(true)
@@ -1083,6 +1348,20 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     setNotice(message)
     window.setTimeout(() => setNotice(''), 2600)
   }, [])
+
+  const registerFileInsertHandler = useCallback((handler: BoardFileInsertHandler | null) => {
+    fileInsertHandler.current = handler
+  }, [])
+
+  const addFileToBoard = useCallback((path: string) => {
+    if (!fileInsertHandler.current) {
+      showNotice('Open a board before adding files to the canvas.')
+      return
+    }
+    fileInsertHandler.current(path)
+    setExplorerOpen(false)
+    showNotice('Adding ' + (path.split('/').at(-1) ?? 'file') + ' to the board')
+  }, [showNotice])
 
   const uploadFiles = useCallback(async (incoming: FileList | File[], directory: string) => {
     const uploaded: string[] = []
@@ -1197,7 +1476,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const openFile = useCallback((path: string) => {
     setSelectedFile(path)
     setActiveDirectory(fileParent(path))
-    if (window.matchMedia('(max-width: 1020px)').matches) setExplorerOpen(false)
+    if (window.matchMedia('(max-width: 1180px)').matches) setExplorerOpen(false)
   }, [])
 
   return (
@@ -1265,6 +1544,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
             onCreateFile={() => void createFile()}
             onCreateFolder={() => void createFolder()}
             onDelete={(path) => void deleteFile(path)}
+            onAddToBoard={roomId ? addFileToBoard : undefined}
           />
         )}
         <div className="sidebar-user">
@@ -1295,7 +1575,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
         <div className="workspace-content">
           {roomId ? (
-            <BoardEditor roomId={roomId} onCopyLink={copyBoardLink} />
+            <BoardEditor roomId={roomId} onCopyLink={copyBoardLink} onInsertFileReady={registerFileInsertHandler} />
           ) : selectedFile ? (
             <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
           ) : (
