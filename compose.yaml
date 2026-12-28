@@ -19,14 +19,13 @@ services:
       PORT: 3000
       DATA_DIR: /data
       TLDRAW_LICENSE_KEY: ${TLDRAW_LICENSE_KEY:-}
+      SETUP_TOKEN: ${SETUP_TOKEN:?Set SETUP_TOKEN in .env before starting}
+      ALLOW_SIGNUP: ${ALLOW_SIGNUP:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
     ports:
       - "${HOST_PORT:-3000}:3000"
     volumes:
       - tldr-board-data:/data
-
-volumes:
-  tldr-board-data:
-    name: tldr-board-data
     healthcheck:
       test:
         - CMD
@@ -37,3 +36,7 @@ volumes:
       timeout: 5s
       retries: 3
       start_period: 15s
+
+volumes:
+  tldr-board-data:
+    name: tldr-board-data
