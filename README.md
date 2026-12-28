@@ -23,7 +23,10 @@ extension points are added on top of that starter.
 - Real-time collaboration, live cursors, and presence through `@tldraw/sync`.
 - One SQLite-backed document room per board ID.
 - Images and other uploaded assets stored on the server's data volume.
-- A Saved Boards home screen that discovers boards from persistent SQLite files.
+- A workspace overview that discovers boards from persistent SQLite files, with multiple boards in the same shared project.
+- A VS Code-style project explorer with nested folders, file uploads, folder creation, deletion, and drag-to-canvas support.
+- A Markdown editor/preview and a CodeMirror text editor with lazy-loaded syntax support for JavaScript/Node, Python, Rust, and many other languages.
+- Project files stored on the server in the Docker data volume and shared by authenticated workspace users.
 - Local username/password accounts with a first-admin bootstrap flow.
 - HttpOnly, SameSite session cookies, password hashing, login rate limits, and
   session expiry/revocation for both HTTP requests and live collaboration sockets.
@@ -74,11 +77,17 @@ see and edit all boards. Board URLs are not a separate access-control layer.
    the setup token and create the initial admin username/password. The setup
    token is checked only during first-admin creation.
 
-Open the home page to see your **Saved boards**. Select a board to reopen it,
-or use **New board** to create a separate room. Each board gets a shareable URL;
-use **Copy board link** inside the editor to share it with another signed-in
-workspace user. Boards remain in the Saved boards list after everyone
-disconnects and after the container restarts.
+Open the home page to see the workspace. The **Explorer** stays on the left;
+select a file to edit it, or select a board in the main area to open its tldraw
+canvas. Use **New board** to add another board to the same project. Each board
+gets a shareable URL; use **Copy board link** inside the editor to share it with
+another signed-in workspace user. Boards and project files remain available
+after everyone disconnects and after the container restarts.
+
+Drop files into the Explorer to upload them. Drag a file from the Explorer onto
+a board to place supported media on the canvas or insert its text as a tldraw
+text item. Markdown files have Edit and Preview modes; other text files use
+CodeMirror's language registry for syntax highlighting.
 
 Account registration is disabled by default. Setting `ALLOW_SIGNUP=true`
 allows anyone who can reach the app to create an account; turn it off again
@@ -104,6 +113,7 @@ at `/data`:
 
 - `/data/rooms/` — SQLite database files for boards.
 - `/data/assets/` — uploaded images and other board assets.
+- `/data/projects/default/files/` — shared project files and folders.
 
 Back up the `tldr-board-data` volume to back up your boards and uploads.
 A normal `docker compose down` keeps this volume. Do not run
@@ -154,9 +164,11 @@ and runtime code execution are intentionally not supported.
 
 The app sets common security response headers, but its general Content Security
 Policy is not enabled because tldraw and future plugins need a deployment-
-specific policy. The upload endpoint allows files up to 25 MB. Add per-user
-quotas, board-level authorization, and a tailored CSP before treating this as
-an internet-facing multi-user service. Put it behind HTTPS and keep the setup
+specific policy. The tldraw asset upload endpoint allows files up to 25 MB. Project file uploads
+are limited to 10 MB each, and the in-browser text editor opens files up to 2 MB.
+All signed-in users currently share the same project files. Add per-user quotas,
+board-level authorization, and a tailored CSP before treating this as an
+internet-facing multi-user service. Put it behind HTTPS and keep the setup
 secret private.
 
 ## tldraw SDK licensing
@@ -177,6 +189,8 @@ permits removing it.
 
 - [tldraw](https://tldraw.dev/)
 - [React](https://react.dev/)
+- [CodeMirror 6](https://codemirror.net/)
+- [react-markdown](https://github.com/remarkjs/react-markdown)
 - [Vite](https://vite.dev/)
 - [Fastify](https://fastify.dev/)
 - [Node.js](https://nodejs.org/)

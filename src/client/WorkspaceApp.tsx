@@ -1,0 +1,943 @@
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import type { ChangeEvent, DragEvent, FormEvent, ReactNode } from 'react'
+import { useSync } from '@tldraw/sync'
+import { Tldraw, uniqueId, type Editor, type TLAssetStore } from 'tldraw'
+import CodeMirror from '@uiw/react-codemirror'
+import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
+import { languages } from '@codemirror/language-data'
+import ReactMarkdown from 'react-markdown'
+import remarkGfm from 'remark-gfm'
+import { getPluginProps, mountPlugins } from '../plugins/registry'
+
+type AuthUser = { id: string; username: string; role: 'admin' | 'member' }
+type AuthStatus = {
+  setupRequired: boolean
+  authenticated: boolean
+  registrationEnabled: boolean
+  setupTokenConfigured?: boolean
+  user: AuthUser | null
+}
+type SavedBoard = { id: string; name: string; updatedAt: string }
+type ProjectFile = {
+  path: string
+  name: string
+  isDirectory: boolean
+  size: number
+  updatedAt: string
+}
+
+const FILE_DRAG_TYPE = 'application/x-tldr-project-file'
+
+function getRoomId(): string | null {
+  const value = new URL(window.location.href).searchParams.get('room')
+  return value && /^[a-zA-Z0-9_-]{1,80}$/.test(value) ? value : null
+}
+
+function openBoard(roomId: string) {
+  const url = new URL(window.location.href)
+  url.searchParams.set('room', roomId)
+  window.location.assign(url.toString())
+}
+
+function returnToBoards() {
+  const url = new URL(window.location.href)
+  url.searchParams.delete('room')
+  window.location.assign(url.toString())
+}
+
+function fileParent(path: string): string {
+  const index = path.lastIndexOf('/')
+  return index === -1 ? '' : path.slice(0, index)
+}
+
+function fileExtension(path: string): string {
+  const name = path.split('/').at(-1) ?? path
+  const index = name.lastIndexOf('.')
+  return index > 0 ? name.slice(index + 1).toLowerCase() : ''
+}
+
+function isTextFile(path: string): boolean {
+  return /\.(md|markdown|txt|text|js|jsx|mjs|cjs|ts|tsx|py|rs|go|java|c|cc|cpp|h|hpp|cs|php|rb|sh|bash|zsh|json|jsonc|yaml|yml|toml|xml|html|css|scss|sass|less|sql|graphql|gql|vue|svelte|swift|kt|kts|dart|lua|r|pl|ex|exs|hs|elm|clj|cljs|scala|gradle|makefile|dockerfile|gitignore|env|ini|conf|log)$/i.test(path)
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return bytes + ' B'
+  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
+  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
+}
+
+const multiplayerAssets: TLAssetStore = {
+  async upload(_asset, file) {
+    const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 100)
+    const assetId = uniqueId() + '-' + (safeName || 'asset')
+    const url = window.location.origin + '/uploads/' + encodeURIComponent(assetId)
+    const response = await fetch(url, { method: 'PUT', body: file })
+    if (!response.ok) {
+      throw new Error('Asset upload failed: ' + response.status + ' ' + response.statusText)
+    }
+    return { src: url }
+  },
+  resolve(asset) {
+    return asset.props.src
+  },
+}
+
+function LoadingScreen({ message = 'Opening workspace…' }: { message?: string }) {
+  return <main className="setup-screen"><p className="workspace-loading">{message}</p></main>
+}
+
+function AuthScreen({
+  status,
+  onAuthenticated,
+}: {
+  status: AuthStatus
+  onAuthenticated: (user: AuthUser) => void
+}) {
+  const [mode, setMode] = useState<'setup' | 'login' | 'register'>(status.setupRequired ? 'setup' : 'login')
+  const [username, setUsername] = useState('')
+  const [password, setPassword] = useState('')
+  const [setupToken, setSetupToken] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+
+  useEffect(() => {
+    setMode(status.setupRequired ? 'setup' : 'login')
+  }, [status.setupRequired])
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    setBusy(true)
+    setError('')
+    const endpoint = mode === 'setup' ? '/api/auth/setup' : mode === 'register' ? '/api/auth/register' : '/api/auth/login'
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password, ...(mode === 'setup' ? { setupToken } : {}) }),
+      })
+      const data = (await response.json().catch(() => ({}))) as { user?: AuthUser; error?: string }
+      if (!response.ok || !data.user) throw new Error(data.error || 'Unable to authenticate.')
+      onAuthenticated(data.user)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to authenticate.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const isSetup = mode === 'setup'
+  const isRegister = mode === 'register'
+
+  return (
+    <main className="auth-screen">
+      <section className="auth-card" aria-labelledby="auth-title">
+        <div className="workspace-brand workspace-brand-auth">
+          <span className="brand-mark">TLD</span>
+          <span>Tango Lima Delta Romeo</span>
+        </div>
+        <p className="eyebrow">{isSetup ? 'FIRST RUN' : 'PRIVATE WORKSPACE'}</p>
+        <h1 id="auth-title">{isSetup ? 'Set up your workspace' : isRegister ? 'Create an account' : 'Welcome back'}</h1>
+        <p className="auth-description">
+          {isSetup
+            ? 'Create the first administrator account. Your workspace stays on your server.'
+            : 'Sign in to open your boards and project files.'}
+        </p>
+        {isSetup && status.setupTokenConfigured === false ? (
+          <p className="form-error" role="alert">
+            Initial setup is not configured. Set a SETUP_TOKEN of at least 32 characters in the server environment, then restart the service.
+          </p>
+        ) : null}
+        <form className="auth-form" onSubmit={(event) => void submit(event)}>
+          {isSetup && (
+            <>
+              <label htmlFor="auth-setup-token">Initial setup token</label>
+              <input
+                id="auth-setup-token"
+                type="password"
+                autoComplete="off"
+                minLength={32}
+                maxLength={128}
+                required
+                value={setupToken}
+                onChange={(event) => setSetupToken(event.target.value)}
+                aria-describedby="auth-setup-help"
+              />
+              <p id="auth-setup-help" className="field-hint">
+                Enter the SETUP_TOKEN configured on the server. It is only used to create the first administrator.
+              </p>
+            </>
+          )}
+          <label htmlFor="auth-username">Username</label>
+          <input
+            id="auth-username"
+            autoComplete="username"
+            minLength={3}
+            maxLength={32}
+            pattern="[a-zA-Z0-9_.-]{3,32}"
+            required
+            value={username}
+            onChange={(event) => setUsername(event.target.value)}
+          />
+          <label htmlFor="auth-password">Password</label>
+          <input
+            id="auth-password"
+            type="password"
+            autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'}
+            minLength={isSetup || isRegister ? 12 : 1}
+            maxLength={128}
+            required
+            value={password}
+            onChange={(event) => setPassword(event.target.value)}
+          />
+          {(isSetup || isRegister) && <p className="field-hint">Use 12–128 characters. Usernames may contain letters, numbers, dots, underscores, and hyphens.</p>}
+          {error && <p className="form-error" role="alert">{error}</p>}
+          <button className="workspace-primary-button auth-submit" type="submit" disabled={busy || (isSetup && status.setupTokenConfigured === false)}>
+            {busy ? 'Please wait…' : isSetup ? 'Create administrator' : isRegister ? 'Create account' : 'Sign in'}
+          </button>
+        </form>
+        {!status.setupRequired && status.registrationEnabled && (
+          <p className="auth-switch">
+            {isRegister ? 'Already have an account?' : 'Need an account?'}{' '}
+            <button type="button" className="text-button" onClick={() => { setError(''); setMode(isRegister ? 'login' : 'register') }}>
+              {isRegister ? 'Sign in' : 'Register'}
+            </button>
+          </p>
+        )}
+        <p className="auth-footnote">Self-hosted · Your boards and files stay on your server</p>
+      </section>
+    </main>
+  )
+}
+
+function AuthGate() {
+  const [status, setStatus] = useState<AuthStatus | null>(null)
+  const [loadError, setLoadError] = useState('')
+
+  const refresh = useCallback(async () => {
+    setLoadError('')
+    try {
+      const response = await fetch('/api/auth/status')
+      if (!response.ok) throw new Error('Unable to check the sign-in state.')
+      setStatus((await response.json()) as AuthStatus)
+    } catch (cause) {
+      setLoadError(cause instanceof Error ? cause.message : 'Unable to reach the server.')
+    }
+  }, [])
+
+  useEffect(() => { void refresh() }, [refresh])
+
+  if (!status) {
+    if (loadError) {
+      return (
+        <main className="auth-screen">
+          <section className="auth-card">
+            <h1>Workspace unavailable</h1>
+            <p className="auth-description">{loadError}</p>
+            <button className="workspace-primary-button" type="button" onClick={() => void refresh()}>Try again</button>
+          </section>
+        </main>
+      )
+    }
+    return <LoadingScreen message="Checking your session…" />
+  }
+
+  if (status.authenticated && status.user) {
+    return <Workspace user={status.user} onLogout={() => setStatus({ ...status, authenticated: false, user: null })} />
+  }
+
+  return <AuthScreen status={status} onAuthenticated={(user) => setStatus({ ...status, authenticated: true, setupRequired: false, user })} />
+}
+
+function FileExplorer({
+  files,
+  selectedPath,
+  activeDirectory,
+  onSelect,
+  onDirectoryChange,
+  onUpload,
+  onCreateFile,
+  onCreateFolder,
+  onDelete,
+}: {
+  files: ProjectFile[]
+  selectedPath: string | null
+  activeDirectory: string
+  onSelect: (path: string) => void
+  onDirectoryChange: (path: string) => void
+  onUpload: (files: FileList | File[], directory: string) => void
+  onCreateFile: () => void
+  onCreateFolder: () => void
+  onDelete: (path: string) => void
+}) {
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['']))
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  function handleUploadChange(event: ChangeEvent<HTMLInputElement>) {
+    if (event.target.files?.length) onUpload(event.target.files, activeDirectory)
+    event.target.value = ''
+  }
+
+  function handleLocalDrop(event: DragEvent<HTMLDivElement>) {
+    if (!event.dataTransfer.files.length) return
+    event.preventDefault()
+    onUpload(event.dataTransfer.files, activeDirectory)
+  }
+
+  const renderLevel = (parent: string, depth: number): ReactNode => {
+    const children = files
+      .filter((file) => fileParent(file.path) === parent)
+      .sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.name.localeCompare(b.name, undefined, { numeric: true }))
+
+    return children.map((file) => {
+      const isExpanded = expanded.has(file.path)
+      const isSelected = selectedPath === file.path
+      const isActiveDirectory = activeDirectory === file.path
+      return (
+        <Fragment key={file.path}>
+          <div className={'explorer-row' + (isSelected ? ' is-selected' : '') + (isActiveDirectory ? ' is-active-directory' : '')}>
+            <button
+              className="explorer-entry"
+              type="button"
+              style={{ paddingInlineStart: 12 + depth * 14 }}
+              draggable={!file.isDirectory}
+              onClick={() => {
+                if (file.isDirectory) {
+                  onDirectoryChange(file.path)
+                  setExpanded((current) => {
+                    const next = new Set(current)
+                    if (next.has(file.path)) next.delete(file.path)
+                    else next.add(file.path)
+                    return next
+                  })
+                } else {
+                  onSelect(file.path)
+                }
+              }}
+              onDragStart={(event) => {
+                if (file.isDirectory) return
+                event.dataTransfer.setData(FILE_DRAG_TYPE, file.path)
+                event.dataTransfer.setData('text/plain', file.path)
+                event.dataTransfer.effectAllowed = 'copy'
+              }}
+              aria-expanded={file.isDirectory ? isExpanded : undefined}
+              aria-current={isSelected ? 'page' : undefined}
+              title={file.path}
+            >
+              <span className={'file-glyph ' + (file.isDirectory ? 'folder-glyph' : 'document-glyph')} aria-hidden="true">
+                {file.isDirectory ? (isExpanded ? '▾' : '▸') : fileExtension(file.path) === 'md' ? 'M' : '·'}
+              </span>
+              <span className="explorer-entry-name">{file.name}</span>
+            </button>
+            <button
+              className="explorer-delete"
+              type="button"
+              aria-label={'Delete ' + file.name}
+              title={'Delete ' + file.name}
+              onClick={() => onDelete(file.path)}
+            >
+              ×
+            </button>
+          </div>
+          {file.isDirectory && isExpanded && renderLevel(file.path, depth + 1)}
+        </Fragment>
+      )
+    })
+  }
+
+  return (
+    <aside className="project-explorer" aria-label="Project file explorer" onDragOver={(event) => {
+      if (Array.from(event.dataTransfer.types).includes('Files')) event.preventDefault()
+    }} onDrop={handleLocalDrop}>
+      <div className="explorer-heading">
+        <div>
+          <p className="eyebrow">PROJECT</p>
+          <h2>Workspace</h2>
+        </div>
+        <div className="explorer-tools">
+          <button type="button" title="New file" aria-label="New file" onClick={onCreateFile}>＋</button>
+          <button type="button" title="New folder" aria-label="New folder" onClick={onCreateFolder}>▱</button>
+          <button type="button" title="Upload files" aria-label="Upload files" onClick={() => inputRef.current?.click()}>↑</button>
+          <input ref={inputRef} type="file" multiple hidden onChange={handleUploadChange} />
+        </div>
+      </div>
+      <div className="explorer-section-label">
+        <span>EXPLORER</span>
+        <span>{files.filter((file) => !file.isDirectory).length} files</span>
+      </div>
+      <div className="explorer-tree" role="tree" aria-label="Workspace files">
+        {files.length === 0 ? (
+          <div className="explorer-empty">
+            <p>No project files yet.</p>
+            <span>Drop files here or use the upload button.</span>
+          </div>
+        ) : renderLevel('', 0)}
+      </div>
+      <div className="explorer-drop-note">Drop files here to add them to the project</div>
+    </aside>
+  )
+}
+
+function BoardOverview({
+  boards,
+  loading,
+  error,
+  onRefresh,
+  onOpen,
+  onCreate,
+}: {
+  boards: SavedBoard[]
+  loading: boolean
+  error: string
+  onRefresh: () => void
+  onOpen: (id: string) => void
+  onCreate: () => void
+}) {
+  return (
+    <section className="overview-view">
+      <div className="overview-heading">
+        <div>
+          <p className="eyebrow">PROJECT WORKSPACE</p>
+          <h1>Boards</h1>
+          <p className="overview-description">A shared space for sketches, planning, and visual thinking.</p>
+        </div>
+        <button className="workspace-primary-button" type="button" onClick={onCreate}>＋ New board</button>
+      </div>
+      <div className="board-section-heading">
+        <div>
+          <h2>Your boards</h2>
+          <span>{boards.length} {boards.length === 1 ? 'board' : 'boards'} in this workspace</span>
+        </div>
+        <button className="workspace-quiet-button" type="button" onClick={onRefresh}>Refresh</button>
+      </div>
+      {loading && <p className="workspace-message">Loading boards…</p>}
+      {!loading && error && <p className="workspace-message workspace-error" role="alert">{error}</p>}
+      {!loading && !error && boards.length === 0 && (
+        <div className="overview-empty">
+          <div className="empty-board-symbol" aria-hidden="true">▧</div>
+          <h3>Start with a blank board</h3>
+          <p>Create a board for a scene, a flow, a moodboard, or whatever your project needs.</p>
+          <button className="workspace-primary-button" type="button" onClick={onCreate}>Create your first board</button>
+        </div>
+      )}
+      {!loading && !error && boards.length > 0 && (
+        <div className="workspace-board-grid">
+          {boards.map((board) => (
+            <button className="workspace-board-card" key={board.id} type="button" onClick={() => onOpen(board.id)}>
+              <span className="board-preview" aria-hidden="true">
+                <span className="preview-card preview-card-a" />
+                <span className="preview-card preview-card-b" />
+                <span className="preview-stroke preview-stroke-a" />
+                <span className="preview-stroke preview-stroke-b" />
+                <span className="preview-dot" />
+              </span>
+              <span className="workspace-board-card-footer">
+                <span>
+                  <strong>{board.name}</strong>
+                  <small>Edited {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(board.updatedAt))}</small>
+                </span>
+                <span className="board-open-icon" aria-hidden="true">↗</span>
+              </span>
+            </button>
+          ))}
+        </div>
+      )}
+    </section>
+  )
+}
+
+function MarkdownPreview({ content }: { content: string }) {
+  return (
+    <article className="markdown-preview">
+      <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
+    </article>
+  )
+}
+
+function FileEditor({
+  path,
+  onSaved,
+}: {
+  path: string
+  onSaved: () => void
+}) {
+  const [content, setContent] = useState('')
+  const [savedContent, setSavedContent] = useState('')
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [saving, setSaving] = useState(false)
+  const [mode, setMode] = useState<'edit' | 'preview'>('edit')
+  const [languageSupport, setLanguageSupport] = useState<LanguageSupport | null>(null)
+  const isMarkdown = ['md', 'markdown'].includes(fileExtension(path))
+  const isDirty = content !== savedContent
+  const languageDescription = useMemo(() => LanguageDescription.matchFilename(languages, path), [path])
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    setMode('edit')
+    fetch('/api/files/content?path=' + encodeURIComponent(path))
+      .then(async (response) => {
+        const data = (await response.json().catch(() => ({}))) as { content?: string; error?: string }
+        if (!response.ok || typeof data.content !== 'string') throw new Error(data.error || 'Unable to open this file.')
+        if (active) {
+          setContent(data.content)
+          setSavedContent(data.content)
+        }
+      })
+      .catch((cause) => {
+        if (active) setError(cause instanceof Error ? cause.message : 'Unable to open this file.')
+      })
+      .finally(() => { if (active) setLoading(false) })
+    return () => { active = false }
+  }, [path])
+
+  useEffect(() => {
+    let active = true
+    setLanguageSupport(null)
+    if (languageDescription) {
+      void languageDescription.load().then((support) => {
+        if (active) setLanguageSupport(support)
+      }).catch(() => {
+        if (active) setLanguageSupport(null)
+      })
+    }
+    return () => { active = false }
+  }, [languageDescription])
+
+  const save = useCallback(async () => {
+    setSaving(true)
+    setError('')
+    try {
+      const response = await fetch('/api/files/content?path=' + encodeURIComponent(path), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        body: content,
+      })
+      const data = (await response.json().catch(() => ({}))) as { error?: string }
+      if (!response.ok) throw new Error(data.error || 'Unable to save this file.')
+      setSavedContent(content)
+      onSaved()
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Unable to save this file.')
+    } finally {
+      setSaving(false)
+    }
+  }, [content, onSaved, path])
+
+  useEffect(() => {
+    function handleShortcut(event: KeyboardEvent) {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
+        event.preventDefault()
+        if (isDirty && !saving && !loading) void save()
+      }
+    }
+    window.addEventListener('keydown', handleShortcut)
+    return () => window.removeEventListener('keydown', handleShortcut)
+  }, [isDirty, loading, save, saving])
+
+  return (
+    <section className="file-workspace">
+      <header className="file-workspace-header">
+        <div className="file-title-group">
+          <span className="file-title-icon" aria-hidden="true">{isMarkdown ? 'M' : '·'}</span>
+          <div>
+            <h1>{path.split('/').at(-1)}</h1>
+            <p>{path} · {languageDescription?.name ?? 'Plain text'}{isDirty ? ' · Unsaved changes' : ' · Saved'}</p>
+          </div>
+        </div>
+        <div className="file-editor-actions">
+          {isMarkdown && (
+            <div className="file-mode-switch" role="group" aria-label="Markdown view">
+              <button type="button" className={mode === 'edit' ? 'is-active' : ''} onClick={() => setMode('edit')}>Edit</button>
+              <button type="button" className={mode === 'preview' ? 'is-active' : ''} onClick={() => setMode('preview')}>Preview</button>
+            </div>
+          )}
+          <button className="workspace-primary-button save-button" type="button" disabled={!isDirty || saving || loading} onClick={() => void save()}>
+            {saving ? 'Saving…' : 'Save'}
+          </button>
+        </div>
+      </header>
+      {error && <p className="file-editor-error" role="alert">{error}</p>}
+      <div className="file-editor-body">
+        {loading ? <p className="workspace-message">Opening file…</p> : isMarkdown && mode === 'preview'
+          ? <MarkdownPreview content={content} />
+          : (
+            <CodeMirror
+              value={content}
+              height="100%"
+              theme="light"
+              extensions={languageSupport ? [languageSupport] : []}
+              onChange={setContent}
+              basicSetup={{
+                lineNumbers: true,
+                foldGutter: true,
+                highlightActiveLine: true,
+                highlightActiveLineGutter: true,
+                bracketMatching: true,
+                closeBrackets: true,
+                autocompletion: true,
+              }}
+              aria-label={'Edit ' + path}
+            />
+          )}
+      </div>
+      <footer className="file-editor-footer">
+        <span>{languageDescription?.name ?? 'Plain text'}</span>
+        <span>{content.split('\n').length} lines · {formatFileSize(new Blob([content]).size)}</span>
+        <span>Ctrl/⌘ S to save</span>
+      </footer>
+    </section>
+  )
+}
+
+function BoardEditor({
+  roomId,
+  onCopyLink,
+}: {
+  roomId: string
+  onCopyLink: () => void
+}) {
+  const store = useSync({
+    uri: window.location.origin + '/connect/' + roomId,
+    assets: multiplayerAssets,
+  })
+  const editorRef = useRef<Editor | null>(null)
+  const [licenseKey, setLicenseKey] = useState<string | null>(null)
+  const [configFailed, setConfigFailed] = useState(false)
+  const [dropActive, setDropActive] = useState(false)
+  const [dropError, setDropError] = useState('')
+  const pluginProps = useMemo(() => getPluginProps(), [])
+  const onMount = useCallback((editor: Editor) => {
+    editorRef.current = editor
+    mountPlugins(editor)
+  }, [])
+
+  useEffect(() => {
+    let cancelled = false
+    fetch('/api/config')
+      .then(async (response) => {
+        if (!response.ok) throw new Error('Unable to load server configuration')
+        return (await response.json()) as { licenseKey: string }
+      })
+      .then((config) => { if (!cancelled) setLicenseKey(config.licenseKey ?? '') })
+      .catch(() => {
+        if (!cancelled) {
+          setLicenseKey('')
+          setConfigFailed(true)
+        }
+      })
+    return () => { cancelled = true }
+  }, [])
+
+  const handleCanvasDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
+    const path = event.dataTransfer.getData(FILE_DRAG_TYPE)
+    setDropActive(false)
+    if (!path) return
+    event.preventDefault()
+    const editor = editorRef.current
+    if (!editor) return
+    const dropPoint = editor.screenToPage({ x: event.clientX, y: event.clientY })
+
+    void (async () => {
+      try {
+        const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
+        if (!response.ok) throw new Error('Unable to load the project file.')
+        const blob = await response.blob()
+        const fileName = path.split('/').at(-1) ?? 'project-file'
+        const point = dropPoint
+        const extension = fileExtension(path)
+        if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov'].includes(extension)) {
+          const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
+          await editor.putExternalContent({ type: 'files', files: [file], point })
+        } else if (isTextFile(path)) {
+          const text = await blob.text()
+          await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + text, point })
+        } else {
+          await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point })
+        }
+        setDropError('')
+      } catch (cause) {
+        setDropError(cause instanceof Error ? cause.message : 'Unable to add this file to the board.')
+      }
+    })()
+  }, [])
+
+  if (licenseKey === null) return <div className="canvas-loading">Starting your board…</div>
+  if (configFailed && import.meta.env.PROD) {
+    return <div className="canvas-state"><h2>Server configuration unavailable</h2><p>Check that the Node server is running, then reload this page.</p></div>
+  }
+  if (!licenseKey && import.meta.env.PROD) {
+    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the tldraw license information</a></div>
+  }
+
+  return (
+    <div
+      className={'canvas-stage' + (dropActive ? ' is-file-drop-active' : '')}
+      onDragOver={(event) => {
+        if (Array.from(event.dataTransfer.types).includes(FILE_DRAG_TYPE)) {
+          event.preventDefault()
+          event.dataTransfer.dropEffect = 'copy'
+          setDropActive(true)
+        }
+      }}
+      onDragLeave={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropActive(false)
+      }}
+      onDrop={handleCanvasDrop}
+    >
+      <Tldraw {...pluginProps} store={store} onMount={onMount} licenseKey={licenseKey || undefined} />
+      {dropActive && <div className="canvas-drop-overlay" aria-hidden="true"><span>Drop into board</span></div>}
+      {dropError && <div className="workspace-toast" role="status">{dropError}</div>}
+      <div className="canvas-quick-actions">
+        <button type="button" onClick={returnToBoards}>All boards</button>
+        <button type="button" onClick={onCopyLink}>Copy board link</button>
+        <button type="button" onClick={() => openBoard(uniqueId())}>New board</button>
+      </div>
+    </div>
+  )
+}
+
+function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
+  const roomId = getRoomId()
+  const [files, setFiles] = useState<ProjectFile[]>([])
+  const [boards, setBoards] = useState<SavedBoard[]>([])
+  const [filesLoading, setFilesLoading] = useState(true)
+  const [boardsLoading, setBoardsLoading] = useState(true)
+  const [filesError, setFilesError] = useState('')
+  const [boardsError, setBoardsError] = useState('')
+  const [selectedFile, setSelectedFile] = useState<string | null>(null)
+  const [activeDirectory, setActiveDirectory] = useState('')
+  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 821px)').matches)
+  const [notice, setNotice] = useState('')
+
+  const refreshFiles = useCallback(async () => {
+    setFilesLoading(true)
+    setFilesError('')
+    try {
+      const response = await fetch('/api/files')
+      const data = (await response.json().catch(() => ({}))) as { files?: ProjectFile[]; error?: string }
+      if (!response.ok || !Array.isArray(data.files)) throw new Error(data.error || 'Unable to load project files.')
+      setFiles(data.files)
+    } catch (cause) {
+      setFilesError(cause instanceof Error ? cause.message : 'Unable to load project files.')
+    } finally {
+      setFilesLoading(false)
+    }
+  }, [])
+
+  const refreshBoards = useCallback(async () => {
+    setBoardsLoading(true)
+    setBoardsError('')
+    try {
+      const response = await fetch('/api/boards')
+      if (!response.ok) throw new Error('Unable to load saved boards.')
+      setBoards((await response.json()) as SavedBoard[])
+    } catch (cause) {
+      setBoardsError(cause instanceof Error ? cause.message : 'Unable to load saved boards.')
+    } finally {
+      setBoardsLoading(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    void refreshFiles()
+    void refreshBoards()
+  }, [refreshFiles, refreshBoards])
+
+  const showNotice = useCallback((message: string) => {
+    setNotice(message)
+    window.setTimeout(() => setNotice(''), 2600)
+  }, [])
+
+  const uploadFiles = useCallback(async (incoming: FileList | File[], directory: string) => {
+    const uploaded: string[] = []
+    const failed: string[] = []
+    for (const file of Array.from(incoming)) {
+      const safeName = file.name.trim().replace(/[\\/]/g, '_').replace(/^\.+$/, 'file').slice(0, 180) || 'upload'
+      const extension = safeName.includes('.') ? safeName.slice(safeName.lastIndexOf('.')) : ''
+      const base = extension ? safeName.slice(0, -extension.length) : safeName
+      let candidate = safeName
+      let suffix = 2
+      while (files.some((entry) => entry.path === (directory ? directory + '/' : '') + candidate) || uploaded.includes(candidate)) {
+        candidate = base + ' (' + suffix + ')' + extension
+        suffix += 1
+      }
+      const path = directory ? directory + '/' + candidate : candidate
+      try {
+        const response = await fetch('/api/files/content?path=' + encodeURIComponent(path), {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type || 'application/octet-stream' },
+          body: file,
+        })
+        if (!response.ok) throw new Error('Upload failed')
+        uploaded.push(candidate)
+      } catch {
+        failed.push(file.name)
+      }
+    }
+    await refreshFiles()
+    if (failed.length) showNotice('Could not upload: ' + failed.join(', '))
+    else if (uploaded.length) showNotice(uploaded.length + ' file' + (uploaded.length === 1 ? '' : 's') + ' added to the project')
+  }, [files, refreshFiles, showNotice])
+
+  const createFile = useCallback(async () => {
+    const name = window.prompt('New file name', 'notes.md')
+    if (!name) return
+    if (name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
+      showNotice('Use a file name without folder separators.')
+      return
+    }
+    const path = activeDirectory ? activeDirectory + '/' + name : name
+    if (files.some((file) => file.path === path)) {
+      showNotice('That file already exists.')
+      return
+    }
+    try {
+      const response = await fetch('/api/files/content?path=' + encodeURIComponent(path), {
+        method: 'PUT',
+        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+        body: '',
+      })
+      if (!response.ok) throw new Error('Unable to create the file.')
+      await refreshFiles()
+      setSelectedFile(path)
+      setExplorerOpen(true)
+    } catch (cause) {
+      showNotice(cause instanceof Error ? cause.message : 'Unable to create the file.')
+    }
+  }, [activeDirectory, files, refreshFiles, showNotice])
+
+  const createFolder = useCallback(async () => {
+    const name = window.prompt('New folder name')
+    if (!name) return
+    if (name.includes('/') || name.includes('\\') || name === '.' || name === '..') {
+      showNotice('Use a folder name without folder separators.')
+      return
+    }
+    const path = activeDirectory ? activeDirectory + '/' + name : name
+    try {
+      const response = await fetch('/api/files/folder?path=' + encodeURIComponent(path), { method: 'POST' })
+      const data = (await response.json().catch(() => ({}))) as { error?: string }
+      if (!response.ok) throw new Error(data.error || 'Unable to create the folder.')
+      await refreshFiles()
+      setActiveDirectory(path)
+      setExplorerOpen(true)
+    } catch (cause) {
+      showNotice(cause instanceof Error ? cause.message : 'Unable to create the folder.')
+    }
+  }, [activeDirectory, refreshFiles, showNotice])
+
+  const deleteFile = useCallback(async (path: string) => {
+    if (!window.confirm('Delete "' + path + '" from this project?')) return
+    try {
+      const response = await fetch('/api/files?path=' + encodeURIComponent(path), { method: 'DELETE' })
+      const data = (await response.json().catch(() => ({}))) as { error?: string }
+      if (!response.ok) throw new Error(data.error || 'Unable to delete this item.')
+      if (selectedFile === path || selectedFile?.startsWith(path + '/')) setSelectedFile(null)
+      if (activeDirectory === path || activeDirectory.startsWith(path + '/')) setActiveDirectory('')
+      await refreshFiles()
+    } catch (cause) {
+      showNotice(cause instanceof Error ? cause.message : 'Unable to delete this item.')
+    }
+  }, [activeDirectory, refreshFiles, selectedFile, showNotice])
+
+  const copyBoardLink = useCallback(async () => {
+    try {
+      await navigator.clipboard.writeText(window.location.href)
+      showNotice('Board link copied')
+    } catch {
+      showNotice('Clipboard access is unavailable in this browser.')
+    }
+  }, [showNotice])
+
+  const handleLogout = useCallback(async () => {
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+    } finally {
+      onLogout()
+    }
+  }, [onLogout])
+
+  const createBoard = useCallback(() => openBoard(uniqueId()), [])
+  const openFile = useCallback((path: string) => {
+    setSelectedFile(path)
+    setActiveDirectory(fileParent(path))
+    setExplorerOpen(false)
+  }, [])
+
+  return (
+    <main className="workspace-shell">
+      {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file explorer" onClick={() => setExplorerOpen(false)} />}
+      <div className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')}>
+        <div className="sidebar-brand">
+          <span className="brand-mark">TLD</span>
+          <span>Tango Lima Delta Romeo</span>
+        </div>
+        {filesLoading && files.length === 0 ? (
+          <div className="explorer-loading">Loading files…</div>
+        ) : filesError ? (
+          <div className="explorer-load-error">
+            <p>{filesError}</p>
+            <button type="button" onClick={() => void refreshFiles()}>Retry</button>
+          </div>
+        ) : (
+          <FileExplorer
+            files={files}
+            selectedPath={selectedFile}
+            activeDirectory={activeDirectory}
+            onSelect={openFile}
+            onDirectoryChange={setActiveDirectory}
+            onUpload={(incoming, directory) => void uploadFiles(incoming, directory)}
+            onCreateFile={() => void createFile()}
+            onCreateFolder={() => void createFolder()}
+            onDelete={(path) => void deleteFile(path)}
+          />
+        )}
+        <div className="sidebar-user">
+          <span className="user-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
+          <span className="sidebar-username">{user.username}</span>
+          <button type="button" onClick={() => void handleLogout()}>Sign out</button>
+        </div>
+      </div>
+
+      <div className="workspace-main">
+        <header className="workspace-topbar">
+          <button className="mobile-explorer-toggle" type="button" aria-label="Toggle file explorer" onClick={() => setExplorerOpen((value) => !value)}>☰</button>
+          <div className="workspace-breadcrumb">
+            <span>Workspace</span>
+            <span className="breadcrumb-separator">/</span>
+            <strong>{roomId ? 'Board ' + roomId.slice(0, 6) : selectedFile ?? 'Boards'}</strong>
+          </div>
+          <div className="workspace-topbar-actions">
+            {roomId && <button className="workspace-quiet-button" type="button" onClick={returnToBoards}>All boards</button>}
+            {!roomId && selectedFile && <button className="workspace-quiet-button" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
+            <button className="workspace-primary-button topbar-new-board" type="button" onClick={createBoard}>＋ New board</button>
+          </div>
+        </header>
+
+        <div className="workspace-content">
+          {roomId ? (
+            <BoardEditor roomId={roomId} onCopyLink={copyBoardLink} />
+          ) : selectedFile ? (
+            <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
+          ) : (
+            <BoardOverview
+              boards={boards}
+              loading={boardsLoading}
+              error={boardsError}
+              onRefresh={() => void refreshBoards()}
+              onOpen={openBoard}
+              onCreate={createBoard}
+            />
+          )}
+        </div>
+      </div>
+      {notice && <div className="workspace-toast" role="status">{notice}</div>}
+    </main>
+  )
+}
+
+export default function WorkspaceApp() {
+  return <AuthGate />
+}

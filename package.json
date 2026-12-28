@@ -26,7 +26,12 @@
     "ws": "^8.18.0",
     "@fastify/cookie": "^11.1.5",
     "@fastify/helmet": "^13.2.1",
-    "@fastify/rate-limit": "^11.2.0"
+    "@fastify/rate-limit": "^11.2.0",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/language-data": "^6.5.2",
+    "@uiw/react-codemirror": "^4.25.15",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
     "@types/node": "^26.0.1",

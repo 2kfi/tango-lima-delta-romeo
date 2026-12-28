@@ -19,6 +19,7 @@ import {
   validatePassword,
 } from './auth.js'
 import { makeOrLoadRoom } from './rooms.js'
+import { projectFileRoutes } from './project-files.js'
 
 const HOST = process.env.HOST ?? '0.0.0.0'
 const PORT = Number(process.env.PORT ?? 3000)
@@ -351,6 +352,8 @@ app.get('/api/boards', { preHandler: requireAuth }, async () => {
     .filter((board): board is NonNullable<typeof board> => board !== null)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 })
+
+await app.register(projectFileRoutes, { dataDir: DATA_DIR, isSameOrigin: hasSameOrigin, isAuthenticated: (request) => Boolean(getCurrentUser(request)) })
 
 app.get<{
   Params: { roomId: string }
