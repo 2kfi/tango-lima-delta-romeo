@@ -32,6 +32,7 @@ const COOKIE_SECURE =
     ? process.env.NODE_ENV === 'production'
     : process.env.COOKIE_SECURE === 'true'
 const SETUP_TOKEN = process.env.SETUP_TOKEN ?? ''
+const TRUST_PROXY = process.env.TRUST_PROXY?.trim() || false
 
 // Create data files with owner-only permissions inside the container volume.
 process.umask(0o077)
@@ -55,6 +56,7 @@ const MIME_TYPES: Record<string, string> = {
 const app = Fastify({
   logger: true,
   bodyLimit: MAX_ASSET_BYTES,
+  trustProxy: TRUST_PROXY,
 })
 
 await mkdir(ASSET_DIR, { recursive: true })
