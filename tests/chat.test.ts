@@ -36,8 +36,15 @@ test('chat store persists messages and keeps room history isolated', async () =>
     assert.deepEqual(chat.list('board_b').map((message) => message.content), ['A different board'])
     assert.deepEqual(chat.list('board_a', first.id).map((message) => message.id), [second.id])
     assert.deepEqual(chat.list('board_a', second.id), [])
-  } finally {
     chat.close()
+
+    const reopened = createChatStore(dataDirectory)
+    try {
+      assert.deepEqual(reopened.list('board_a').map((message) => message.content), ['First note', 'Second note'])
+    } finally {
+      reopened.close()
+    }
+  } finally {
     await rm(dataDirectory, { recursive: true, force: true })
   }
 })
