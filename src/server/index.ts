@@ -1,5 +1,5 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
-import { timingSafeEqual } from 'node:crypto'
+import { createHash, timingSafeEqual } from 'node:crypto'
 import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -10,7 +10,7 @@ import { mkdir, open, readFile, readdir, rm, stat } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
-import type { RawData } from 'ws'
+import type { RawData, WebSocket } from 'ws'
 import {
   createAuthStore,
   normalizeUsername,
@@ -73,6 +73,43 @@ await app.register(cookie)
 await app.register(rateLimit, { global: false })
 await app.register(websocketPlugin)
 
+const sessionSockets = new Map<string, Set<WebSocket>>()
+
+function sessionKey(token: string): string {
+  return createHash('sha256').update(token).digest('hex')
+}
+
+function trackSessionSocket(token: string, socket: WebSocket) {
+  const key = sessionKey(token)
+  let sockets = sessionSockets.get(key)
+  if (!sockets) {
+    sockets = new Set<WebSocket>()
+    sessionSockets.set(key, sockets)
+  }
+  sockets.add(socket)
+  socket.once('close', () => {
+    sockets?.delete(socket)
+    if (sockets?.size === 0) sessionSockets.delete(key)
+  })
+}
+
+function closeSessionSockets(token: string | undefined) {
+  if (!token) return
+  const key = sessionKey(token)
+  const sockets = sessionSockets.get(key)
+  if (!sockets) return
+  for (const socket of sockets) socket.close(1008, 'Signed out')
+  sessionSockets.delete(key)
+}
+
+app.addHook('onSend', (request, reply, payload, done) => {
+  if (request.url.startsWith('/api/')) {
+    reply.header('Cache-Control', 'no-store')
+    reply.header('Pragma', 'no-cache')
+  }
+  done(null, payload)
+})
+
 function getSessionToken(request: FastifyRequest): string | undefined {
   return request.cookies?.[SESSION_COOKIE_NAME]
 }
@@ -100,13 +137,13 @@ function hasSameOrigin(request: FastifyRequest): boolean {
 
 async function requireSameOrigin(request: FastifyRequest, reply: FastifyReply) {
   if (!hasSameOrigin(request)) {
-    return reply.code(403).send({ error: 'Cross-origin request rejected' })
+    reply.code(403).send({ error: 'Cross-origin request rejected' })
   }
 }
 
 async function requireAuth(request: FastifyRequest, reply: FastifyReply) {
   if (!getCurrentUser(request)) {
-    return reply.code(401).send({ error: 'Authentication required' })
+    reply.code(401).send({ error: 'Authentication required' })
   }
 }
 
@@ -261,7 +298,9 @@ app.post<{
 )
 
 app.post('/api/auth/logout', { preHandler: requireSameOrigin }, async (request, reply) => {
-  auth.revokeSession(getSessionToken(request))
+  const token = getSessionToken(request)
+  closeSessionSockets(token)
+  auth.revokeSession(token)
   clearSessionCookie(reply)
   return reply.code(204).send()
 })
@@ -314,8 +353,9 @@ app.get<{
 
     // WebSocket handshakes carry cookies. Require both an authenticated session
     // and a same-origin browser Origin before the room is loaded or joined.
-    const session = auth.getSession(getSessionToken(request))
-    if (!hasSameOrigin(request) || !session) {
+    const sessionToken = getSessionToken(request)
+    const session = auth.getSession(sessionToken)
+    if (!hasSameOrigin(request) || !session || !sessionToken) {
       socket.close(1008, 'Authentication required')
       return
     }
@@ -339,6 +379,7 @@ app.get<{
 
     const room = makeOrLoadRoom(roomId, DATA_DIR)
     room.handleSocketConnect({ sessionId, socket })
+    trackSessionSocket(sessionToken, socket)
 
     socket.off('message', collectEarlyMessage)
     for (const message of earlyMessages) {
