@@ -71,12 +71,24 @@ see and edit all boards. Board URLs are not a separate access-control layer.
 4. Build and start:
 
    ```sh
-   docker compose up --build -d
+   docker compose -f compose.yaml -f compose.build.yaml up --build -d
    ```
 
 5. Open [http://localhost:3000](http://localhost:3000). On first launch, enter
    the setup token and create the initial admin username/password. The setup
    token is checked only during first-admin creation.
+
+To run the prebuilt image published by GitHub Actions instead:
+
+```sh
+docker compose pull
+docker compose up -d --no-build
+```
+
+The published image is multi-architecture (`linux/amd64` and `linux/arm64`).
+Set `IMAGE_TAG=vX.Y.Z` in `.env` to pin a release rather than tracking
+`latest`. If the GHCR package is private, authenticate with a GitHub token
+that has `read:packages` before pulling.
 
 Open the home page to see the workspace. The **Explorer** stays on the left;
 select a file to edit it, or select a board in the main area to open its tldraw
@@ -120,6 +132,61 @@ Back up the `tldr-board-data` volume to back up your boards and uploads.
 A normal `docker compose down` keeps this volume. Do not run
 `docker compose down -v` or delete the volume unless you intend to delete all
 stored boards and uploaded files.
+
+## CI and deployment
+
+GitHub Actions runs the test suite, type-checks the app, builds the frontend
+and server, and verifies that the Docker image builds on pushes and pull
+requests to `main`.
+
+The container release workflow publishes
+`ghcr.io/2kfi/tango-lima-delta-romeo` on pushes to `main` and version tags
+(`v*`). It publishes `latest` for `main`, the version tag for `v*` releases, and
+an immutable short-SHA tag. The image contains only the Node.js runtime, server dependencies, and
+compiled application; build tools and browser-only packages are pruned from
+the final stage.
+
+### Optional automatic server deployment
+
+The release workflow can also deploy to a server over SSH after publishing
+the image. This is opt-in. First prepare the server:
+
+- Install Docker Engine and the Docker Compose plugin.
+- Create the deployment directory (default: `/opt/tldr-board`).
+- Put the production `.env` file in that directory. Keep its `SETUP_TOKEN`,
+  license key, and other values private. The deploy workflow does not overwrite
+  this file or the persistent Docker volume.
+- Ensure the server can reach GHCR.
+
+Then configure these GitHub repository variables:
+
+| Variable | Value |
+| --- | --- |
+| `DEPLOY_ENABLED` | `true` |
+| `DEPLOY_HOST` | Server hostname or IP |
+| `DEPLOY_USER` | SSH user |
+| `DEPLOY_PORT` | SSH port; defaults to `22` |
+| `DEPLOY_PATH` | Compose directory; defaults to `/opt/tldr-board` |
+| `GHCR_USERNAME` | GitHub username used for registry login |
+
+And these repository secrets:
+
+| Secret | Purpose |
+| --- | --- |
+| `DEPLOY_SSH_KEY` | Private key for the deploy SSH user |
+| `DEPLOY_KNOWN_HOSTS` | Pre-verified SSH host-key entry for the server |
+| `GHCR_READ_TOKEN` | GitHub token with `read:packages` for pulling the image |
+
+The SSH public key must be in the server user's `authorized_keys`. Add the
+server's verified host key to `DEPLOY_KNOWN_HOSTS`; do not disable host-key
+checking. Use a dedicated registry token with read-only package access. After
+the first deployment, every successful push to `main` publishes the new image
+and runs `docker compose pull` followed by `docker compose up -d --no-build`.
+The existing `tldr-board-data` volume remains untouched.
+
+Leave `DEPLOY_ENABLED` unset to publish images without connecting to a server.
+For a manual update on the server, run `docker compose pull` and
+`docker compose up -d --no-build` from the deployment directory.
 
 ## Local development
 

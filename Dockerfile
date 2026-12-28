@@ -1,16 +1,22 @@
-# syntax=docker/dockerfile:1
+# syntax=docker/dockerfile:1.7
 
-FROM node:26-bookworm-slim AS build
+# Build the browser bundle and compile the Node server.
+# Alpine keeps both stages small; this app uses Node built-ins and JS-only
+# server dependencies, so the runtime does not need glibc compatibility.
+FROM node:26-alpine AS build
 
 WORKDIR /app
 
 COPY package*.json ./
-RUN npm install
+RUN --mount=type=cache,target=/root/.npm npm install --no-audit --no-fund
 
 COPY . .
-RUN npm run build && npm prune --omit=dev && npm cache clean --force
+RUN npm run build \
+    && npm prune --omit=dev --no-audit --no-fund
 
-FROM node:26-bookworm-slim AS runtime
+# Keep the production image free of compilers, Vite, React tooling and
+# browser-only dependencies. Only server dependencies and built assets remain.
+FROM node:26-alpine AS runtime
 
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
@@ -31,4 +37,5 @@ USER node
 EXPOSE 3000
 VOLUME ["/data"]
 
+STOPSIGNAL SIGTERM
 CMD ["node", "dist-server/index.js"]

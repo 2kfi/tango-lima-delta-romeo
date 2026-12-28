@@ -1,0 +1,117 @@
+name: Container CD
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: container-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    name: Build and publish multi-architecture image
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Prepare image tags
+        id: tags
+        shell: bash
+        run: |
+          image="ghcr.io/${GITHUB_REPOSITORY,,}"
+          {
+            echo "tags<<EOF"
+            echo "$image:sha-${GITHUB_SHA::12}"
+            echo "$image:${GITHUB_REF_NAME}"
+            if [[ "$GITHUB_REF" == "refs/heads/main" ]]; then
+              echo "$image:latest"
+            fi
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Build and publish
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.tags.outputs.tags }}
+          labels: |
+            org.opencontainers.image.source=https://github.com/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Deploy to server (optional)
+    needs: publish
+    if: ${{ vars.DEPLOY_ENABLED == 'true' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out deployment Compose file
+        uses: actions/checkout@v4
+
+      - name: Update remote Compose deployment
+        shell: bash
+        env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ vars.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ vars.DEPLOY_PORT || '22' }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH || '/opt/tldr-board' }}
+          GHCR_USERNAME: ${{ vars.GHCR_USERNAME }}
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+          GHCR_READ_TOKEN: ${{ secrets.GHCR_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          for name in DEPLOY_HOST DEPLOY_USER GHCR_USERNAME DEPLOY_SSH_KEY DEPLOY_KNOWN_HOSTS GHCR_READ_TOKEN; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Missing required deployment setting: $name"
+              exit 1
+            fi
+          done
+
+          install -d -m 700 "$HOME/.ssh"
+          printf '%s\n' "$DEPLOY_SSH_KEY" > "$HOME/.ssh/deploy_key"
+          printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > "$HOME/.ssh/known_hosts"
+          chmod 600 "$HOME/.ssh/deploy_key" "$HOME/.ssh/known_hosts"
+
+          target="$DEPLOY_USER@$DEPLOY_HOST"
+          ssh_args=(-i "$HOME/.ssh/deploy_key" -p "$DEPLOY_PORT" -o BatchMode=yes -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes)
+
+          printf -v prepare_cmd 'mkdir -p %q && chmod 755 %q' "$DEPLOY_PATH" "$DEPLOY_PATH"
+          ssh "${ssh_args[@]}" "$target" "$prepare_cmd"
+          scp -i "$HOME/.ssh/deploy_key" -P "$DEPLOY_PORT" -o StrictHostKeyChecking=yes compose.yaml "$target:/tmp/tldr-compose.yaml"
+
+          printf -v install_cmd 'install -m 0644 /tmp/tldr-compose.yaml %q' "$DEPLOY_PATH/compose.yaml"
+          ssh "${ssh_args[@]}" "$target" "$install_cmd"
+
+          printf '%s' "$GHCR_READ_TOKEN" | ssh "${ssh_args[@]}" "$target" "docker login ghcr.io --username '$GHCR_USERNAME' --password-stdin"
+
+          printf -v deploy_cmd 'cd %q && docker compose pull && docker compose up -d --no-build --remove-orphans' "$DEPLOY_PATH"
+          ssh "${ssh_args[@]}" "$target" "$deploy_cmd"
