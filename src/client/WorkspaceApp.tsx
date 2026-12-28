@@ -1312,11 +1312,13 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       </div>
 
       {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
-      <WorkspaceDock
-        roomId={roomId ?? 'workspace'}
-        username={user.username}
-        onClose={() => setDockOpen(false)}
-      />
+      {dockOpen && (
+        <WorkspaceDock
+          roomId={roomId ?? 'workspace'}
+          username={user.username}
+          onClose={() => setDockOpen(false)}
+        />
+      )}
       {notice && <div className="workspace-toast" role="status">{notice}</div>}
     </main>
   )
