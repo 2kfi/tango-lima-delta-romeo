@@ -1,6 +1,6 @@
 # Workspace guide
 
-TLDR Board combines a shared whiteboard with a shared project file area.
+TLDR Board combines a shared whiteboard, a room-based team chat, and a shared project file area in one visual workspace.
 
 ## Boards
 
@@ -28,9 +28,22 @@ Background preferences are local to the browser and saved per board. They are
 not synced as part of the shared board document, so collaborators can choose
 different backgrounds while editing the same board.
 
+## Right-side workspace dock
+
+The right dock keeps the conversation and project assets beside the active board.
+Use the **Chat** and **Files** tabs to switch between the two panels without
+leaving the canvas. On narrower screens, open the dock from the top bar.
+
+Chat is scoped to the current board, so each board has its own conversation.
+The boards home has a separate **Workspace chat** for general team messages.
+Messages are stored in `chat.sqlite` inside the persistent data volume and
+remain available after a restart. The client checks for new messages every few
+seconds; chat does not require a separate WebSocket service.
+
 ## Project explorer
 
-The Explorer is shared across the instance's authenticated users. It supports:
+The Explorer is shared across the instance's authenticated users and lives in
+the dock's **Files** tab. It supports:
 
 - Nested folders and file browsing.
 - Uploading files and creating folders.
@@ -71,7 +84,7 @@ A simple way to use the current feature set:
 2. Keep reference images, notes, and project files in the Explorer.
 3. Drag useful assets onto the relevant board.
 4. Share the board URL with collaborators who already have accounts.
-5. Use Markdown files for longer notes and the code editor for text-based
-   project assets.
+5. Use the board chat for decisions and quick feedback; use Workspace chat for general updates.
+6. Use Markdown files for longer notes and the code editor for text-based project assets.
 
 For backup and retention details, see [Data and backups](data-and-backups.md).
