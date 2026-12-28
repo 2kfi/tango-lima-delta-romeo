@@ -37,18 +37,19 @@ The account or token needs permission to read the package.
 
 ## Try the canvas before configuring a license key
 
-You can preview the canvas without a key from the same machine that runs the
-browser by opening a loopback URL:
+tldraw treats non-HTTPS origins as development, including private-LAN HTTP
+addresses. Open the app using a URL such as:
 
 ```text
 http://localhost:3000
 http://127.0.0.1:3000
+http://10.1.1.180:3000
 ```
 
-The keyless preview is restricted to loopback hosts. Opening the app through a
-LAN IP (such as `http://10.1.1.180:3000`) or a public hostname still requires
-a valid tldraw license key for production use. This is a restriction from the
-tldraw SDK license, not an app setting.
+No tldraw key is needed in this development context. This is appropriate for
+trusted local/team testing, not public production access. For HTTPS on a
+non-loopback hostname, configure a valid tldraw trial, hobby, or commercial
+license key.
 
 ## The browser cannot sign in over HTTP
 
