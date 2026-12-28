@@ -1,4 +1,5 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
+import { timingSafeEqual } from 'node:crypto'
 import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -30,7 +31,10 @@ const COOKIE_SECURE =
   process.env.COOKIE_SECURE === undefined
     ? process.env.NODE_ENV === 'production'
     : process.env.COOKIE_SECURE === 'true'
+const SETUP_TOKEN = process.env.SETUP_TOKEN ?? ''
 
+// Create data files with owner-only permissions inside the container volume.
+process.umask(0o077)
 const auth = createAuthStore(DATA_DIR)
 
 const MIME_TYPES: Record<string, string> = {
@@ -53,7 +57,6 @@ const app = Fastify({
   bodyLimit: MAX_ASSET_BYTES,
 })
 
-process.umask(0o077)
 await mkdir(ASSET_DIR, { recursive: true })
 await mkdir(ROOMS_DIR, { recursive: true })
 
@@ -132,6 +135,13 @@ function validCredentials(usernameValue: unknown, passwordValue: unknown) {
   return { username, password: passwordValue }
 }
 
+function validSetupToken(value: unknown): boolean {
+  if (SETUP_TOKEN.length < 32 || typeof value !== 'string') return false
+  const expected = Buffer.from(SETUP_TOKEN, 'utf8')
+  const supplied = Buffer.from(value, 'utf8')
+  return supplied.length === expected.length && timingSafeEqual(supplied, expected)
+}
+
 app.addContentTypeParser('*', (_request, _payload, done) => done(null))
 
 app.get('/healthz', async () => ({ status: 'ok' }))
@@ -142,10 +152,11 @@ app.get('/api/auth/status', async (request) => ({
   authenticated: Boolean(getCurrentUser(request)),
   user: getCurrentUser(request),
   registrationEnabled: ALLOW_SIGNUP,
+  setupTokenConfigured: SETUP_TOKEN.length >= 32,
 }))
 
 app.post<{
-  Body: { username?: unknown; password?: unknown }
+  Body: { username?: unknown; password?: unknown; setupToken?: unknown }
 }>(
   '/api/auth/setup',
   {
@@ -153,6 +164,10 @@ app.post<{
     config: { rateLimit: { max: 3, timeWindow: '15 minutes' } },
   },
   async (request, reply) => {
+    if (!validSetupToken(request.body?.setupToken)) {
+      return reply.code(403).send({ error: 'The initial setup token is missing or invalid.' })
+    }
+
     const credentials = validCredentials(request.body?.username, request.body?.password)
     if (!credentials) {
       return reply.code(400).send({
