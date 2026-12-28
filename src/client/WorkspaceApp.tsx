@@ -8,6 +8,7 @@ import { languages } from '@codemirror/language-data'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import { getPluginProps, mountPlugins } from '../plugins/registry'
+import { isLoopbackHostname } from './license-mode'
 
 type AuthUser = { id: string; username: string; role: 'admin' | 'member' }
 type AuthStatus = {
@@ -797,8 +798,13 @@ function BoardEditor({
   if (configFailed && import.meta.env.PROD) {
     return <div className="canvas-state"><h2>Server configuration unavailable</h2><p>Check that the Node server is running, then reload this page.</p></div>
   }
-  if (!licenseKey && import.meta.env.PROD) {
-    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the tldraw license information</a></div>
+  // tldraw permits keyless development on loopback hosts. Keep that preview
+  // available in production builds, but require a valid key everywhere else.
+  // Do not turn this into a remote "unlicensed production" switch.
+  const localUnlicensedPreview =
+    !licenseKey && isLoopbackHostname(window.location.hostname)
+  if (!licenseKey && import.meta.env.PROD && !localUnlicensedPreview) {
+    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Production use on this hostname requires a valid tldraw license key. Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the tldraw license information</a></div>
   }
 
   return (
@@ -816,6 +822,11 @@ function BoardEditor({
       }}
       onDrop={handleCanvasDrop}
     >
+      {localUnlicensedPreview && (
+        <div className="canvas-license-note" role="status">
+          Local preview · production deployments require a valid tldraw license key.
+        </div>
+      )}
       <CanvasBackgroundContext.Provider value={backgroundMode}>
         <Tldraw
           {...pluginProps}
