@@ -1,6 +1,5 @@
 import Fastify, { type FastifyReply, type FastifyRequest } from 'fastify'
 import { createHash, timingSafeEqual } from 'node:crypto'
-import { DatabaseSync } from 'node:sqlite'
 import cookie from '@fastify/cookie'
 import helmet from '@fastify/helmet'
 import rateLimit from '@fastify/rate-limit'
@@ -350,7 +349,7 @@ app.post<{
   '/api/chat/:roomId',
   {
     preHandler: [requireSameOrigin, requireAuth],
-    bodyLimit: 8 * 1024,
+    bodyLimit: 16 * 1024,
     config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
   },
   async (request, reply) => {
