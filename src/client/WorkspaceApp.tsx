@@ -1350,6 +1350,12 @@ function BoardEditor({
         </div>
       </header>
 
+      <div className="studio-mobile-background-switch studio-background-switch" role="group" aria-label="Canvas background">
+        <button type="button" aria-label="Blank canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}>Blank</button>
+        <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}>Dots</button>
+        <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}>Grid</button>
+      </div>
+
       <div className="vellum-tool-rail" aria-label="Canvas tools">
         {railButtons.map((button) => (
           <Fragment key={button.id}>
