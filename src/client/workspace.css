@@ -6063,13 +6063,26 @@ button {
     gap: 2px;
     padding: 5px;
     border-radius: 14px;
+    overflow-x: auto;
+    overflow-y: hidden;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
     transform: translateX(-50%);
+  }
+
+  .studio-tool-rail::-webkit-scrollbar {
+    display: none;
   }
 
   .studio-tool-rail button {
     width: 39px;
     min-height: 42px;
+    flex: 0 0 39px;
     border-radius: 8px;
+  }
+
+  .studio-tool-divider {
+    flex: 0 0 1px;
   }
 
   .studio-tool-rail button .material-symbols-outlined {
