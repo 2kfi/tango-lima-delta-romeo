@@ -108,6 +108,13 @@ async function clickRailTool(page, name) {
   await page.locator('.vellum-tool-rail').getByRole('button', { name, exact: true }).click()
 }
 
+async function setFilesPanelOpen(page, open) {
+  const button = page.getByRole('button', { name: 'Files', exact: true })
+  const isOpen = (await button.getAttribute('aria-pressed')) === 'true'
+  if (isOpen !== open) await button.click()
+  await page.locator('.studio-file-browser').waitFor({ state: open ? 'visible' : 'hidden', timeout: 10000 })
+}
+
 try {
   await mkdir(outputDirectory, { recursive: true })
 
@@ -201,11 +208,11 @@ try {
   assert.ok(await page.locator('.vellum-tool-rail button').count() >= 8, 'Vellum tool rail should expose its primary tools')
   await capture(page, '06-canvas-desktop-1600x900.png')
   await clickRailTool(page, 'Draw')
-  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await setFilesPanelOpen(page, true)
   await page.locator('.vellum-pen-style').waitFor({ state: 'visible', timeout: 10000 })
   assert.ok(await page.locator('.vellum-ink-swatch').count() >= 4, 'Pen & Style should expose the 4 Vellum ink swatches')
   await capture(page, '06c-canvas-desktop-pen-style-1600x900.png')
-  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await setFilesPanelOpen(page, false)
 
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
@@ -252,12 +259,12 @@ try {
   assert.ok(await rail.locator('button').count() >= 8, 'Mobile Vellum tool rail should expose multiple tools')
   await clickRailTool(page, 'Draw')
   await capture(page, '11a-canvas-mobile-tool-rail-390x884.png')
-  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await setFilesPanelOpen(page, true)
   await page.locator('.vellum-pen-style').waitFor({ state: 'visible', timeout: 10000 })
   assert.ok(await page.locator('.vellum-ink-swatch').count() >= 4, 'Mobile Pen & Style should expose 4 Vellum ink swatches')
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Mobile zoom controls and preview notice')
   await capture(page, '12-canvas-mobile-pen-style-390x884.png')
-  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await setFilesPanelOpen(page, false)
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
   await capture(page, '12a-canvas-mobile-dots-390x884.png')
@@ -266,7 +273,7 @@ try {
   await capture(page, '12b-canvas-mobile-grid-390x884.png')
   await page.getByRole('button', { name: 'Blank canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Blank canvas' }).getAttribute('aria-pressed'), 'true')
-  await page.getByRole('button', { name: 'Files', exact: true }).click()
+  await setFilesPanelOpen(page, true)
   await page.locator('.studio-file-browser').waitFor({ state: 'visible', timeout: 10000 })
   await capture(page, '13-canvas-mobile-files-drawer-390x884.png')
 
