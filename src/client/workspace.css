@@ -6469,3 +6469,377 @@ button {
     overflow-x: hidden;
   }
 }
+
+
+
+/* Expanded canvas palette, geo tool drawer, and contextual selection actions. */
+.studio-style-panel {
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.studio-color-swatches {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  justify-items: center;
+  gap: 9px 13px;
+  padding: 3px 5px;
+}
+
+.studio-color-swatch {
+  width: 27px;
+  height: 27px;
+  min-height: 27px;
+  padding: 0;
+  flex: none;
+}
+
+.swatch-black { background: #1f2326; }
+.swatch-grey { background: #9da8ad; }
+.swatch-light-violet { background: #d77ce0; }
+.swatch-violet { background: #9d31b9; }
+.swatch-blue { background: #365ce4; }
+.swatch-light-blue { background: #55a5e8; }
+.swatch-yellow { background: #edb54b; }
+.swatch-orange { background: #db741e; }
+.swatch-green { background: #07956f; }
+.swatch-light-green { background: #53ad69; }
+.swatch-light-red { background: #ef777c; }
+.swatch-red { background: #dc2d38; }
+
+.studio-opacity-control {
+  display: grid;
+  grid-template-columns: 52px minmax(0, 1fr) 40px;
+  align-items: center;
+  gap: 9px;
+  color: #515c51;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.studio-opacity-control input[type="range"] {
+  width: 100%;
+  min-width: 0;
+  accent-color: #397bd5;
+  cursor: pointer;
+}
+
+.studio-opacity-control output {
+  color: #647064;
+  font-family: "Doto", ui-monospace, monospace;
+  font-size: 10px;
+  text-align: end;
+}
+
+.studio-fill-options button,
+.studio-stroke-options button {
+  min-width: 0;
+  padding-inline: 3px;
+}
+
+.studio-fill-icon {
+  display: block;
+  width: 17px;
+  height: 17px;
+  border: 1.8px solid currentColor;
+  border-radius: 2px;
+}
+
+.studio-fill-icon.is-none {
+  background: transparent;
+}
+
+.studio-fill-icon.is-semi {
+  background: rgb(20 61 43 / 30%);
+}
+
+.studio-fill-icon.is-solid {
+  background: currentColor;
+}
+
+.studio-fill-icon.is-pattern {
+  background: repeating-linear-gradient(135deg, currentColor 0 1.5px, transparent 1.5px 4px);
+}
+
+.studio-stroke-preview {
+  display: block;
+  width: 22px;
+  height: 0;
+  border-top: 2px solid currentColor;
+}
+
+.studio-stroke-preview.is-dashed {
+  border-top-style: dashed;
+}
+
+.studio-stroke-preview.is-dotted {
+  border-top-style: dotted;
+}
+
+.studio-stroke-preview.is-none {
+  border-top-style: dashed;
+  opacity: .2;
+}
+
+.studio-tool-overflow-anchor {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.studio-tool-overflow-toggle {
+  flex: 0 0 auto;
+}
+
+.studio-tool-overflow-toggle.is-active {
+  background: #506a55;
+  color: #ffffff;
+}
+
+.studio-tool-overflow-menu {
+  position: absolute;
+  z-index: 1600;
+  inset-inline-start: calc(100% + 10px);
+  inset-block-end: 0;
+  display: grid;
+  width: 258px;
+  max-height: min(72vh, 620px);
+  gap: 12px;
+  padding: 13px;
+  overflow-y: auto;
+  border: 1px solid #dfe2da;
+  border-radius: 13px;
+  background: #ffffff;
+  color: #3f4c41;
+  box-shadow: 0 12px 32px rgb(24 32 26 / 18%);
+}
+
+.studio-tool-menu-section {
+  display: grid;
+  gap: 7px;
+}
+
+.studio-tool-menu-section + .studio-tool-menu-section {
+  padding-top: 10px;
+  border-top: 1px solid #e8eae3;
+}
+
+.studio-tool-menu-section > p {
+  margin: 0;
+  color: #879085;
+  font-family: "Doto", ui-monospace, monospace;
+  font-size: 9px;
+  font-weight: 800;
+  letter-spacing: .09em;
+}
+
+.studio-extra-tool-list {
+  display: grid;
+  gap: 3px;
+}
+
+.studio-tool-overflow-menu button {
+  display: inline-flex;
+  min-height: 39px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 10px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: #435246;
+  font: 600 11px Inter, sans-serif;
+  text-align: start;
+  cursor: pointer;
+}
+
+.studio-tool-overflow-menu button:hover,
+.studio-tool-overflow-menu button:focus-visible {
+  background: #f0f3ed;
+  color: var(--vellum-primary);
+  outline: none;
+}
+
+.studio-tool-overflow-menu button .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.studio-geo-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.studio-geo-tool-grid button {
+  min-width: 0;
+  min-height: 40px;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  font-size: 9px;
+}
+
+.studio-geo-tool-grid button.is-selected,
+.studio-geo-tool-grid button[aria-checked="true"] {
+  border-color: #bdcbbf;
+  background: #edf2ec;
+  color: var(--vellum-primary);
+}
+
+.studio-selection-actions {
+  position: absolute;
+  z-index: 1420;
+  inset-block-start: 76px;
+  inset-inline-start: 50%;
+  display: flex;
+  min-height: 43px;
+  align-items: center;
+  gap: 3px;
+  padding: 4px 6px;
+  border: 1px solid #e3e5df;
+  border-radius: 11px;
+  background: #ffffff;
+  box-shadow: 0 5px 18px rgb(30 42 30 / 12%);
+  transform: translateX(-50%);
+}
+
+.studio-selection-actions > button,
+.studio-selection-more-anchor > button {
+  display: grid;
+  width: 34px;
+  min-height: 34px;
+  place-items: center;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #59645b;
+  cursor: pointer;
+}
+
+.studio-selection-actions > button:hover,
+.studio-selection-more-anchor > button:hover,
+.studio-selection-more-anchor > button[aria-expanded="true"] {
+  background: #eff2ed;
+  color: var(--vellum-primary);
+}
+
+.studio-selection-actions .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.studio-selection-divider {
+  width: 1px;
+  height: 22px;
+  margin-inline: 3px;
+  background: #e7e9e3;
+}
+
+.studio-selection-more-anchor {
+  position: relative;
+}
+
+.studio-selection-more-menu {
+  position: absolute;
+  z-index: 1700;
+  inset-block-start: calc(100% + 7px);
+  inset-inline-end: 0;
+  display: grid;
+  width: 190px;
+  gap: 3px;
+  padding: 7px;
+  border: 1px solid #dfe2da;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px rgb(24 32 26 / 16%);
+}
+
+.studio-selection-more-menu button {
+  display: flex;
+  min-height: 38px;
+  align-items: center;
+  gap: 9px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: #455247;
+  font: 600 10px Inter, sans-serif;
+  text-align: start;
+  cursor: pointer;
+}
+
+.studio-selection-more-menu button:hover,
+.studio-selection-more-menu button:focus-visible {
+  background: #eff2ed;
+  outline: none;
+}
+
+@media (max-width: 699px) {
+  .studio-style-panel {
+    max-height: min(68vh, 560px);
+  }
+
+  .studio-color-swatches {
+    gap: 8px 10px;
+  }
+
+  .studio-color-swatch {
+    width: 25px;
+    height: 25px;
+    min-height: 25px;
+  }
+
+  .studio-tool-overflow-menu {
+    position: fixed;
+    inset-inline: 12px;
+    inset-block-start: auto;
+    inset-block-end: max(72px, calc(env(safe-area-inset-bottom) + 68px));
+    width: auto;
+    max-width: 420px;
+    max-height: min(64vh, 520px);
+    margin-inline: auto;
+  }
+
+  .studio-geo-tool-grid button {
+    min-height: 44px;
+  }
+
+  .studio-selection-actions {
+    inset-block-start: max(58px, calc(env(safe-area-inset-top) + 52px));
+    max-width: calc(100% - 18px);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .studio-selection-actions::-webkit-scrollbar {
+    display: none;
+  }
+
+  .studio-selection-actions > button,
+  .studio-selection-more-anchor > button {
+    width: 38px;
+    min-height: 38px;
+    flex: 0 0 38px;
+  }
+
+  .studio-selection-more-menu {
+    position: fixed;
+    inset-inline: 12px;
+    inset-block-start: 108px;
+    width: auto;
+    max-width: 260px;
+    margin-inline-start: auto;
+  }
+}
+
+@media (min-width: 700px) and (max-height: 520px) {
+  .studio-tool-overflow-menu {
+    max-height: calc(100dvh - 20px);
+  }
+
+  .studio-style-panel {
+    max-height: calc(100dvh - 70px);
+  }
+}
