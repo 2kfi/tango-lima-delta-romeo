@@ -1145,7 +1145,7 @@ function BoardEditor({
   return (
     <div
       ref={stageRef}
-      className={'canvas-stage studio-canvas' + (dropActive ? ' is-file-drop-active' : '') + (filesPanelOpen ? ' has-files-panel' : '') + (!cursorsVisible ? ' hide-cursors' : '')}
+      className={'canvas-stage studio-canvas' + (dropActive ? ' is-file-drop-active' : '') + (filesPanelOpen ? ' has-files-panel' : '') + (inspectorOpen ? ' has-inspector' : '') + (!cursorsVisible ? ' hide-cursors' : '')}
       onDragOver={(event) => {
         if (Array.from(event.dataTransfer.types).some((type) => type === FILE_DRAG_TYPE || type === 'Files')) {
           event.preventDefault()
