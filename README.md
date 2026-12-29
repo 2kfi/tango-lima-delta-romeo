@@ -105,6 +105,7 @@ Start with the guide that matches what you're doing:
 - **[Getting started](docs/getting-started.md)** — installer, manual Docker setup, and development.
 - **[Configuration](docs/configuration.md)** — every environment variable, explained.
 - **[Workspace guide](docs/workspace-guide.md)** — boards, collaboration, files, and canvas controls.
+- **[Vellum UI design](docs/vellum-ui-design.md)** — responsive UI source, screen structure, and implementation boundaries.
 - **[Data and backups](docs/data-and-backups.md)** — what is stored, where it lives, and how to back it up.
 - **[Deployment](docs/deployment.md)** — reverse proxies, HTTPS, GHCR, and optional SSH-based CD.
 - **[Plugin development](docs/plugin-development.md)** — extend the editor with your own code.
