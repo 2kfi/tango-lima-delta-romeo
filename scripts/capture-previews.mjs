@@ -272,7 +272,7 @@ try {
   await page.keyboard.press('Escape')
   await clickNativeTool(page, /draw/i)
   await page.locator('.tlui-style-panel').waitFor({ state: 'visible', timeout: 10000 })
-  assert.ok(await page.locator('.tlui-style-panel button').count() >= 6, 'Mobile native tldraw style panel should expose color/fill/stroke controls')
+  assert.ok(await page.locator('.tlui-main-toolbar__mobile-style-panel button').count() >= 6, 'Mobile native tldraw style panel should expose color/fill/stroke controls')
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Mobile zoom controls and preview notice')
   await capture(page, '12-canvas-mobile-native-style-panel-390x884.png')
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
