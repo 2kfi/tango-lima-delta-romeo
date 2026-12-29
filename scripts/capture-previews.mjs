@@ -67,7 +67,7 @@ async function openBoardAt(page, roomId, width, height) {
   await page.setViewportSize({ width, height })
   await page.goto(baseUrl + '/?room=' + encodeURIComponent(roomId), { waitUntil: 'domcontentloaded' })
   await page.locator('.studio-canvas-header').waitFor({ state: 'visible', timeout: 30000 })
-  await page.locator('.studio-tool-rail').waitFor({ state: 'visible', timeout: 30000 })
+  await page.locator('.tlui-toolbar').waitFor({ state: 'visible', timeout: 30000 })
 }
 
 async function assertCanvasLayout(page, label) {
@@ -102,6 +102,23 @@ async function assertNoOverlap(page, firstSelector, secondSelector, label) {
     && first.y < second.y + second.height
     && first.y + first.height > second.y
   assert.ok(!overlaps, label + ': controls should not overlap')
+}
+
+async function getNativeToolButtons(page) {
+  return page.locator('.tlui-toolbar button').evaluateAll((buttons) => buttons.map((button, index) => ({
+    index,
+    label: button.getAttribute('aria-label') || '',
+    title: button.getAttribute('title') || '',
+    text: button.textContent || '',
+    hasPopup: button.getAttribute('aria-haspopup') || '',
+  })))
+}
+
+async function clickNativeTool(page, labelPattern) {
+  const buttons = await getNativeToolButtons(page)
+  const index = buttons.findIndex((button) => labelPattern.test([button.label, button.title, button.text].join(' ')))
+  assert.ok(index >= 0, 'Expected a native tldraw tool matching ' + labelPattern + '; found: ' + JSON.stringify(buttons))
+  await page.locator('.tlui-toolbar button').nth(index).click()
 }
 
 try {
@@ -194,7 +211,13 @@ try {
   await page.locator('.studio-canvas-header').waitFor({ state: 'visible', timeout: 30000 })
   await page.locator('.studio-tool-rail').waitFor({ state: 'visible', timeout: 30000 })
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Desktop zoom controls and preview notice')
+  assert.ok(await page.locator('.tlui-toolbar button').count() >= 6, 'Native tldraw toolbar should expose its primary tools')
   await capture(page, '06-canvas-desktop-1600x900.png')
+  await clickNativeTool(page, /draw/i)
+  await page.locator('.tlui-style-panel').waitFor({ state: 'visible', timeout: 10000 })
+  assert.ok(await page.locator('.tlui-style-panel button').count() >= 6, 'Native tldraw style panel should expose style controls')
+  await capture(page, '06c-canvas-desktop-native-style-panel-1600x900.png')
+
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
   await capture(page, '06a-canvas-desktop-dots-1600x900.png')
@@ -235,21 +258,23 @@ try {
 
   await openBoardAt(page, roomId, 390, 884)
   await capture(page, '11-canvas-mobile-portrait-390x884.png')
-  const mobileRail = page.locator('.studio-tool-rail')
-  const railMetrics = await mobileRail.evaluate((element) => ({
-    clientWidth: element.clientWidth,
-    scrollWidth: element.scrollWidth,
-  }))
-  assert.ok(railMetrics.scrollWidth > railMetrics.clientWidth, 'Mobile tool rail should expose horizontal overflow instead of shrinking or clipping controls')
-  const mobileStyleToggle = page.getByRole('button', { name: 'Toggle Pen and Style' })
-  await mobileStyleToggle.scrollIntoViewIfNeeded()
-  await capture(page, '11a-canvas-mobile-tool-rail-end-390x884.png')
-  await mobileStyleToggle.click()
-  await page.locator('.studio-style-panel').waitFor({ state: 'visible', timeout: 10000 })
-  await page.locator('.studio-mobile-paper-control').waitFor({ state: 'visible', timeout: 10000 })
+  const nativeToolbar = page.locator('.tlui-toolbar')
+  const nativeButtons = await getNativeToolButtons(page)
+  assert.ok(nativeButtons.length >= 6, 'Mobile tldraw toolbar should expose multiple tools')
+  console.log('Native mobile tldraw toolbar:', JSON.stringify(nativeButtons))
+  const overflowIndex = nativeButtons.findIndex((button) => /more|other tools|overflow/i.test([button.label, button.title, button.text].join(' ')) || button.hasPopup === 'menu')
+  assert.ok(overflowIndex >= 0, 'Native tldraw toolbar should expose its built-in overflow menu')
+  await nativeToolbar.locator('button').nth(overflowIndex).click()
+  const nativeOverflow = page.locator('[role="menu"]:visible').last()
+  await nativeOverflow.waitFor({ state: 'visible', timeout: 10000 })
+  assert.ok(await nativeOverflow.locator('[role="menuitem"], button').count() >= 2, 'Native tldraw overflow should expose additional tools')
+  await capture(page, '11a-canvas-mobile-native-toolbar-overflow-390x884.png')
+  await page.keyboard.press('Escape')
+  await clickNativeTool(page, /draw/i)
+  await page.locator('.tlui-style-panel').waitFor({ state: 'visible', timeout: 10000 })
+  assert.ok(await page.locator('.tlui-style-panel button').count() >= 6, 'Mobile native tldraw style panel should expose color/fill/stroke controls')
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Mobile zoom controls and preview notice')
-  await assertNoOverlap(page, '.canvas-quick-actions', '.studio-panel-heading', 'Mobile quick actions and inspector heading')
-  await capture(page, '12-canvas-mobile-style-drawer-390x884.png')
+  await capture(page, '12-canvas-mobile-native-style-panel-390x884.png')
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
   await capture(page, '12a-canvas-mobile-dots-390x884.png')
@@ -258,8 +283,7 @@ try {
   await capture(page, '12b-canvas-mobile-grid-390x884.png')
   await page.getByRole('button', { name: 'Plain canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Plain canvas' }).getAttribute('aria-pressed'), 'true')
-  await page.getByRole('button', { name: 'Toggle Pen and Style' }).click()
-  await page.getByRole('button', { name: 'Open project files' }).click()
+  await page.getByRole('button', { name: 'Files' }).click()
   await page.locator('.studio-file-browser').waitFor({ state: 'visible', timeout: 10000 })
   await capture(page, '13-canvas-mobile-files-drawer-390x884.png')
 
@@ -290,7 +314,7 @@ try {
   assert.deepEqual(pageErrors, [], 'Browser pages should not throw uncaught JavaScript errors')
   const files = (await import('node:fs/promises')).readdir
   const previews = (await files(outputDirectory)).filter((name) => name.endsWith('.png'))
-  assert.ok(previews.length >= 27, 'Expected at least 27 site preview PNGs, including plain/dots/grid states; captured ' + previews.length)
+  assert.ok(previews.length >= 28, 'Expected at least 28 site preview PNGs, including the native SDK toolbar/style UI and paper states; captured ' + previews.length)
   console.log('Visual preview smoke test passed: ' + previews.length + ' PNG files saved to ' + outputDirectory)
 } catch (error) {
   console.error(error)
