@@ -66,5 +66,20 @@ Goal: fix the P0/P1 issues that block real collaborative storyboard use. No fake
 - Storyboard templates/frames discoverability.
 - Undo/redo controls sit behind the board name/header (z-index/layering bug) — make them reachable.
 
+## T6 — UI matches reference (`screens/` + `images/`) (Agent, own worktree)
+**Owner files:** `src/client/WorkspaceApp.tsx`, `src/client/workspace.css`, `src/client/index.css`, `index.html` (only as needed). No server/auth/API changes.
+**References (source of truth):** `screens/` (HTML): `login*`, `tldr-studio*`, `dashboard/Dashboard.html`, `file-editor/FileEditor.html`; `images/` brand assets (`vellum_brand_lockup.jpg`, `vellum_logo_mark.jpg`).
+**Scope**
+- Audit current UI against the reference screens and make layout/spacing/type/color/component states match (desktop + tablet + mobile, portrait/landscape as provided).
+- Use the Vellum mark/lockup from `images/` faithfully (optimize to SVG/appropriate web asset; don’t invent a different logo).
+- Keep AGENTS.md guardrails: no fake collaborators/presence/activity/OAuth/reset, no `hideUi` on tldraw, keep real data, 44px targets, a11y labels/focus, reduced-motion respect.
+- Fix T5-adjacent visible mismatch found during audit (undo/redo layering behind board header) if it appears in the references.
+**Acceptance**
+- Side-by-side: sign-in, dashboard, board, file editor match reference structure and visual treatment at the provided breakpoints.
+- No regressions to auth, board sync, file editor, or tldraw tools.
+**Verify**
+- `npm test && npm run typecheck && npm run build`
+- Playwright screenshots at reference viewports compared against `screens/` intent (document deltas).
+
 ## Merge order
 T2 + T3 (disjoint) -> T1 -> T4. Rebase on main after each merge. Run full CI gate each time.
