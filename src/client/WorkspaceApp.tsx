@@ -1544,7 +1544,7 @@ function WorkspaceDock({
 
 function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
   const roomId = getRoomId()
-  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
+  const [explorerOpen, setExplorerOpen] = useState(false)
   const [files, setFiles] = useState<ProjectFile[]>([])
   const [boards, setBoards] = useState<SavedBoard[]>([])
   const [filesLoading, setFilesLoading] = useState(true)
@@ -1553,8 +1553,9 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [boardsError, setBoardsError] = useState('')
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [activeDirectory, setActiveDirectory] = useState('')
-  const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
+  const [dockOpen, setDockOpen] = useState(() => Boolean(roomId) && window.matchMedia('(min-width: 1181px)').matches)
   const [notice, setNotice] = useState('')
+  const [dashboardSearch, setDashboardSearch] = useState('')
   const fileInsertHandler = useRef<BoardFileInsertHandler | null>(null)
   const explorerTriggerRef = useRef<HTMLButtonElement | null>(null)
   const chatTriggerRef = useRef<HTMLButtonElement | null>(null)
@@ -1776,130 +1777,168 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
     window.addEventListener('keydown', handleWorkspaceKeyDown)
     return () => window.removeEventListener('keydown', handleWorkspaceKeyDown)
-  }, [createBoard, dockOpen, explorerOpen])
+  }, [createBo  const openFirstBoard = useCallback(() => {
+    if (boards[0]) openBoard(boards[0].id)
+    else createBoard()
+  }, [boards, createBoard])
+
+  const openFirstFile = useCallback(() => {
+    const first = [...files]
+      .filter((file) => !file.isDirectory)
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0]
+    if (first) openFile(first.path)
+    else setExplorerOpen(true)
+  }, [files, openFile])
 
   return (
-    <><a className="workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
-    <div className={'workspace-shell' + (dockOpen ? ' is-dock-open' : ' is-dock-closed')}>
-      {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file browser" onClick={() => setExplorerOpen(false)} />}
-      <aside id="workspace-sidebar" className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and files">
-        <div className="sidebar-brand">
-          <span className="brand-mark">TL</span>
-          <span>TLDR Studio</span>
-        </div>
-        <nav className="sidebar-navigation" aria-label="Main navigation">
-          <button type="button" className="sidebar-nav-item" onClick={returnToBoards}>
-            <span aria-hidden="true">▦</span> All boards
-          </button>
-          <button type="button" className="sidebar-nav-item" aria-keyshortcuts="Control+Alt+F Meta+Alt+F" title="Open files · Ctrl/⌘+Alt+F" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>
-            <span aria-hidden="true">▤</span> Project files
-          </button>
-          <button type="button" className="sidebar-nav-item" aria-expanded={dockOpen} aria-controls="workspace-chat-panel" aria-keyshortcuts="Control+Alt+C Meta+Alt+C" title="Toggle chat · Ctrl/⌘+Alt+C" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
-            <span aria-hidden="true">◌</span> Team chat
-          </button>
-        </nav>
-        <div className="sidebar-board-section">
-          <div className="sidebar-section-heading">
-            <span>BOARDS</span>
-            <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}>＋</button>
-          </div>
-          {boardsLoading && boards.length === 0 ? (
-            <p className="sidebar-list-state">Loading boards…</p>
-          ) : boardsError ? (
-            <button type="button" className="sidebar-list-state sidebar-list-retry" onClick={() => void refreshBoards()}>Retry loading boards</button>
-          ) : boards.length === 0 ? (
-            <p className="sidebar-list-state">Your boards will appear here.</p>
-          ) : (
-            <div className="sidebar-board-list">
-              {boards.slice(0, 40).map((board) => (
-                <button
-                  key={board.id}
-                  type="button"
-                  className={'sidebar-board-item' + (roomId === board.id ? ' is-current' : '')}
-                  onClick={() => openBoard(board.id)}
-                  title={board.name}
-                >
-                  <span className="sidebar-board-dot" aria-hidden="true" />
-                  <span>{board.name}</span>
-                </button>
-              ))}
+    <>
+      <a className="workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
+      <div className={'workspace-shell ' + (roomId ? 'is-board-view' : selectedFile ? 'is-file-view' : 'is-dashboard') + (dockOpen ? ' is-dock-open' : ' is-dock-closed')}>
+        {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file browser" onClick={() => setExplorerOpen(false)} />}
+        <aside id="workspace-sidebar" className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and project files">
+          <div className="sidebar-brand"><VellumBrand /></div>
+          <nav className="sidebar-navigation" aria-label="Main navigation">
+            <button type="button" className="sidebar-nav-item" onClick={returnToBoards}><span className="material-symbols-outlined" aria-hidden="true">dashboard</span>Dashboard</button>
+            <button type="button" className="sidebar-nav-item" onClick={openFirstBoard}><span className="material-symbols-outlined" aria-hidden="true">draw</span>Canvas</button>
+            <button type="button" className="sidebar-nav-item" onClick={openFirstFile}><span className="material-symbols-outlined" aria-hidden="true">code</span>File editor</button>
+          </nav>
+          <div className="sidebar-board-section">
+            <div className="sidebar-section-heading">
+              <span>BOARDS</span>
+              <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}>＋</button>
             </div>
-          )}
-        </div>
-        {filesLoading && files.length === 0 ? (
-          <div className="explorer-loading">Loading files…</div>
-        ) : filesError ? (
-          <div className="explorer-load-error">
-            <p>{filesError}</p>
-            <button type="button" onClick={() => void refreshFiles()}>Retry</button>
+            {boardsLoading && boards.length === 0 ? (
+              <p className="sidebar-list-state">Loading boards…</p>
+            ) : boardsError ? (
+              <button type="button" className="sidebar-list-state sidebar-list-retry" onClick={() => void refreshBoards()}>Retry loading boards</button>
+            ) : boards.length === 0 ? (
+              <p className="sidebar-list-state">Your boards will appear here.</p>
+            ) : (
+              <div className="sidebar-board-list">
+                {boards.slice(0, 40).map((board) => (
+                  <button key={board.id} type="button" className={'sidebar-board-item' + (roomId === board.id ? ' is-current' : '')} onClick={() => openBoard(board.id)} title={board.name}>
+                    <span className="sidebar-board-dot" aria-hidden="true" /><span>{board.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        ) : (
-          <FileExplorer
-            files={files}
-            selectedPath={selectedFile}
-            activeDirectory={activeDirectory}
-            onSelect={openFile}
-            onDirectoryChange={setActiveDirectory}
-            onUpload={(incoming, directory) => void uploadFiles(incoming, directory)}
-            onCreateFile={() => void createFile()}
-            onCreateFolder={() => void createFolder()}
-            onDelete={(path) => void deleteFile(path)}
-            onAddToBoard={roomId ? addFileToBoard : undefined}
-          />
-        )}
-        <div className="sidebar-user">
-          <span className="user-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
-          <span className="sidebar-username">{user.username}</span>
-          <button type="button" onClick={() => void handleLogout()}>Sign out</button>
-        </div>
-      </aside>
-
-      <div className="workspace-main">
-        <header className="workspace-topbar">
-          <button ref={explorerTriggerRef} className="mobile-explorer-toggle" type="button" aria-label="Open file browser" aria-expanded={explorerOpen} aria-controls="workspace-sidebar" aria-keyshortcuts="Control+Alt+F Meta+Alt+F" title="Open files · Ctrl/⌘+Alt+F" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>☰</button>
-          <div className="workspace-breadcrumb">
-            <span>Workspace</span>
-            <span className="breadcrumb-separator">/</span>
-            <strong>{roomId ? 'Board ' + roomId.slice(0, 6) : selectedFile ?? 'Boards'}</strong>
-          </div>
-          <div className="workspace-topbar-actions">
-            {roomId && <button className="workspace-quiet-button" type="button" onClick={returnToBoards}>All boards</button>}
-            {!roomId && selectedFile && <button className="workspace-quiet-button mobile-back-to-boards" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
-            <button ref={chatTriggerRef} className="workspace-quiet-button workspace-panel-toggle mobile-chat-toggle" type="button" aria-expanded={dockOpen} aria-controls="workspace-chat-panel" aria-keyshortcuts="Control+Alt+C Meta+Alt+C" title="Toggle chat · Ctrl/⌘+Alt+C" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
-              {dockOpen ? 'Hide chat' : 'Chat'}
-            </button>
-            <button className="workspace-quiet-button mobile-account-action" type="button" onClick={() => void handleLogout()}>Sign out</button>
-            <button className="workspace-primary-button topbar-new-board" type="button" aria-keyshortcuts="Control+Alt+N Meta+Alt+N" title="New board · Ctrl/⌘+Alt+N" onClick={createBoard}>＋ New board</button>
-          </div>
-        </header>
-
-        <main id="workspace-content" tabIndex={-1} className="workspace-content">
-          {roomId ? (
-            <BoardEditor roomId={roomId} onCopyLink={copyBoardLink} onInsertFileReady={registerFileInsertHandler} />
-          ) : selectedFile ? (
-            <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
+          {filesLoading && files.length === 0 ? (
+            <div className="explorer-loading">Loading files…</div>
+          ) : filesError ? (
+            <div className="explorer-load-error"><p>{filesError}</p><button type="button" onClick={() => void refreshFiles()}>Retry</button></div>
           ) : (
-            <BoardOverview
-              boards={boards}
-              loading={boardsLoading}
-              error={boardsError}
-              onRefresh={() => void refreshBoards()}
-              onOpen={openBoard}
-              onCreate={createBoard}
+            <FileExplorer
+              files={files}
+              selectedPath={selectedFile}
+              activeDirectory={activeDirectory}
+              onSelect={openFile}
+              onDirectoryChange={setActiveDirectory}
+              onUpload={(incoming, directory) => void uploadFiles(incoming, directory)}
+              onCreateFile={() => void createFile()}
+              onCreateFolder={() => void createFolder()}
+              onDelete={(path) => void deleteFile(path)}
+              onAddToBoard={roomId ? addFileToBoard : undefined}
             />
           )}
-        </main>
-      </div>
+          <div className="sidebar-user">
+            <span className="user-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
+            <span className="sidebar-username">{user.username}</span>
+            <button type="button" onClick={() => void handleLogout()}>Sign out</button>
+          </div>
+        </aside>
 
-      {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
-      {dockOpen && (
-        <WorkspaceDock
-          roomId={roomId ?? 'workspace'}
-          username={user.username}
-          onClose={() => setDockOpen(false)}
-        />
-      )}
-      {notice && <div className="workspace-toast" role="status">{notice}</div>}
+        <div className="workspace-main">
+          {!roomId && !selectedFile && (
+            <header className="workspace-topbar dashboard-topbar">
+              <div className="dashboard-topbar-brand"><VellumBrand /></div>
+              <nav className="dashboard-topbar-nav" aria-label="Primary">
+                <button type="button" className="is-active" aria-current="page" onClick={returnToBoards}>Dashboard</button>
+                <button type="button" onClick={openFirstBoard}>Canvas</button>
+                <button type="button" onClick={openFirstFile}>File Editor</button>
+              </nav>
+              <div className="dashboard-topbar-actions">
+                <label className="dashboard-search">
+                  <span className="material-symbols-outlined" aria-hidden="true">search</span>
+                  <input type="search" placeholder="Search boards, files, or notes…" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} />
+                </label>
+                <button className="workspace-primary-button" type="button" onClick={createBoard}><span className="material-symbols-outlined" aria-hidden="true">add</span>New Board</button>
+                <button className="dashboard-account-button" type="button" title={'Sign out ' + user.username} onClick={() => void handleLogout()}>
+                  <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
+                  <span className="dashboard-account-copy"><strong>{user.username}</strong><small>Workspace</small></span>
+                </button>
+              </div>
+            </header>
+          )}
+
+          {selectedFile && !roomId && (
+            <header className="workspace-topbar file-topbar">
+              <button type="button" className="file-topbar-brand" onClick={returnToBoards} aria-label="Back to dashboard"><VellumBrand compact /></button>
+              <nav className="file-topbar-nav" aria-label="Primary">
+                <button type="button" onClick={returnToBoards}>Dashboard</button>
+                <button type="button" onClick={openFirstBoard}>Canvas</button>
+                <button type="button" className="is-active" aria-current="page">File Editor</button>
+              </nav>
+              <div className="file-topbar-path"><span>Workspace</span><span aria-hidden="true">/</span><strong>{selectedFile}</strong></div>
+              <div className="file-topbar-actions">
+                <button className="workspace-quiet-button" type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((value) => !value)}>
+                  <span className="material-symbols-outlined" aria-hidden="true">dock_to_right</span>Files
+                </button>
+                <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
+                <span className="file-saved-indicator">{/* reflects editor state in its own header */}Workspace</span>
+              </div>
+            </header>
+          )}
+
+          <main id="workspace-content" tabIndex={-1} className="workspace-content">
+            {roomId ? (
+              <BoardEditor
+                roomId={roomId}
+                username={user.username}
+                boards={boards}
+                files={files}
+                filesLoading={filesLoading}
+                filesError={filesError}
+                onOpenBoard={openBoard}
+                onOpenFile={openFile}
+                onUploadFiles={(incoming, directory) => void uploadFiles(incoming, directory)}
+                onCreateFile={() => void createFile()}
+                onCreateFolder={() => void createFolder()}
+                onDeleteFile={deleteFile}
+                onAddFileToBoard={addFileToBoard}
+                chatOpen={dockOpen}
+                onToggleChat={() => setDockOpen((value) => !value)}
+                onCopyLink={copyBoardLink}
+                onInsertFileReady={registerFileInsertHandler}
+              />
+            ) : selectedFile ? (
+              <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
+            ) : (
+              <BoardOverview
+                boards={boards}
+                files={files}
+                loading={boardsLoading}
+                error={boardsError}
+                search={dashboardSearch}
+                onSearchChange={setDashboardSearch}
+                onRefresh={() => void refreshBoards()}
+                onOpen={openBoard}
+                onCreate={createBoard}
+                onOpenFile={openFile}
+                onOpenCanvas={openFirstBoard}
+                onOpenFiles={openFirstFile}
+                onImportFiles={(incoming) => void uploadFiles(incoming, '')}
+              />
+            )}
+          </main>
+        </div>
+
+        {roomId && dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
+        {roomId && dockOpen && <WorkspaceDock roomId={roomId} username={user.username} onClose={() => setDockOpen(false)} />}
+        {notice && <div className="workspace-toast" role="status">{notice}</div>}
+      </div>
+    </>
+  )}</div>}
     </div>
     </>
   )
