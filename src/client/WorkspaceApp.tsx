@@ -49,12 +49,12 @@ function CanvasBackground() {
   const mode = useContext(CanvasBackgroundContext)
   const camera = useValue('canvas background camera', () => editor.getCamera(), [editor])
   const isDarkMode = useColorMode() === 'dark'
-  const spacing = Math.max(2.5, 28 * camera.z)
+  const spacing = Math.max(2.5, (mode === 'grid' ? 24 : 20) * camera.z)
   const offsetX = camera.x * camera.z
   const offsetY = camera.y * camera.z
-  const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : 'rgba(44, 53, 45, 0.24)'
-  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : 'rgba(44, 53, 45, 0.12)'
-  const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(44, 53, 45, 0.18)'
+  const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : 'rgba(66, 72, 67, 0.2)'
+  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : '#E3E2DF'
+  const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(194, 200, 193, 0.72)'
 
   const backgroundImage = mode === 'dots'
     ? `radial-gradient(circle, ${dotColor} 1px, transparent 1.2px)`
@@ -92,7 +92,7 @@ function CanvasBackground() {
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
-        backgroundColor: 'var(--tl-color-background, #fff)',
+        backgroundColor: 'var(--tl-color-background, #FAF9F6)',
         backgroundImage,
         backgroundSize,
         backgroundPosition,
@@ -252,8 +252,8 @@ function AuthScreen({
     <main className="auth-screen">
       <section className="auth-card" aria-labelledby="auth-title">
         <div className="workspace-brand workspace-brand-auth">
-          <span className="brand-mark">TLD</span>
-          <span>Tango Lima Delta Romeo</span>
+          <span className="brand-mark">TL</span>
+          <span>TLDR Studio</span>
         </div>
         <p className="eyebrow">{isSetup ? 'FIRST RUN' : 'PRIVATE WORKSPACE'}</p>
         <h1 id="auth-title">{isSetup ? 'Set up your workspace' : isRegister ? 'Create an account' : 'Welcome back'}</h1>
@@ -847,7 +847,7 @@ function BoardEditor({
         labelColor: 'black',
         richText: toRichText('Add your idea…'),
         size: 'm',
-        font: 'sans',
+        font: 'draw',
         align: 'middle',
         verticalAlign: 'middle',
       },
@@ -905,7 +905,7 @@ function BoardEditor({
             labelColor: 'black',
             richText: toRichText(prompt.text),
             size: 'm',
-            font: 'sans',
+            font: 'draw',
             align: 'middle',
             verticalAlign: 'middle',
           },
@@ -1553,8 +1553,8 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
       {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file browser" onClick={() => setExplorerOpen(false)} />}
       <aside id="workspace-sidebar" className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and files">
         <div className="sidebar-brand">
-          <span className="brand-mark">TLD</span>
-          <span>Tango Lima Delta Romeo</span>
+          <span className="brand-mark">TL</span>
+          <span>TLDR Studio</span>
         </div>
         <nav className="sidebar-navigation" aria-label="Main navigation">
           <button type="button" className="sidebar-nav-item" onClick={returnToBoards}>
