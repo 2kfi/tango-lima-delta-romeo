@@ -6124,8 +6124,8 @@ button {
   }
 
   .studio-sync-indicator {
-    padding: 0 4px;
-    min-width: 20px;
+    padding: 0 2px;
+    min-width: 16px;
     justify-content: center;
   }
 
@@ -6134,9 +6134,13 @@ button {
   }
 
   .studio-board-trigger {
-    max-width: min(38vw, 150px);
+    max-width: min(34vw, 132px);
     min-height: 35px;
     font-size: 10px;
+  }
+
+  .studio-board-trigger .material-symbols-outlined {
+    display: none;
   }
 
   .studio-header-right {
@@ -6146,6 +6150,7 @@ button {
 
   .studio-header-right .studio-presence,
   .studio-header-right > .studio-header-separator,
+  .studio-header-left .studio-header-action > span:last-child,
   .studio-header-right .studio-header-action > span:last-child {
     display: none;
   }
