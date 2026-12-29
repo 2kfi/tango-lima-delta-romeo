@@ -5120,9 +5120,14 @@ button {
 .canvas-quick-actions {
   position: absolute;
   z-index: 1090;
+  inset-block-start: auto;
   inset-inline-start: 50%;
+  inset-inline-end: auto;
   inset-block-end: 17px;
   display: flex;
+  width: max-content;
+  height: auto;
+  align-items: center;
   gap: 6px;
   transform: translateX(-50%);
 }
@@ -6303,5 +6308,100 @@ button {
   .is-dashboard .workspace-dock,
   .is-file-view .workspace-dock {
     z-index: 1400;
+  }
+}
+
+
+/* Responsive review fixes: keep floating controls intrinsic-sized and chat non-modal on desktop. */
+@media (min-width: 1181px) {
+  .workspace-dock-backdrop {
+    display: none;
+  }
+}
+
+.studio-mobile-paper-control {
+  display: none;
+}
+
+@media (max-width: 699px) {
+  .studio-mobile-paper-control {
+    display: grid;
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 9px;
+  }
+
+  .studio-paper-options {
+    width: 100%;
+  }
+
+  .studio-paper-options button {
+    min-height: 36px;
+    padding-inline: 4px;
+    font-size: 9px;
+  }
+
+  .file-editor-body .cm-line {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+  }
+
+  .file-editor-body .cm-scroller {
+    overflow-x: hidden;
+  }
+}
+
+/* Short landscape viewports need a scrollable, compact rail rather than a clipped inspector. */
+@media (min-width: 700px) and (max-height: 520px) {
+  .studio-canvas-header {
+    inset-block-start: 6px;
+  }
+
+  .studio-header-pill {
+    min-height: 38px;
+    padding-block: 2px;
+  }
+
+  .studio-tool-rail {
+    inset-block-start: 56px;
+    max-height: calc(100dvh - 66px);
+    gap: 0;
+    padding: 4px;
+    overflow-x: hidden;
+    overflow-y: auto;
+  }
+
+  .studio-tool-rail button {
+    width: 34px;
+    min-height: 32px;
+    flex: 0 0 auto;
+  }
+
+  .studio-tool-rail .studio-mobile-style-button {
+    display: grid !important;
+  }
+
+  .studio-style-panel {
+    inset-block-start: 58px;
+    max-height: calc(100dvh - 70px);
+    overflow: auto;
+  }
+
+  .studio-canvas.has-files-panel .studio-style-panel {
+    inset-inline-start: 290px;
+    inset-inline-end: auto;
+  }
+
+  .studio-file-browser {
+    inset-block-start: 58px;
+    max-height: calc(100dvh - 70px);
+  }
+
+  .canvas-quick-actions {
+    inset-block-end: 8px;
+  }
+
+  .canvas-license-note {
+    inset-block-end: 8px;
+    max-width: 240px;
   }
 }
