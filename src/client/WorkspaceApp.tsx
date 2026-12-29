@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, createShapeId, defaultShapeUtils, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultFontStyle, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, createShapeId, defaultShapeUtils, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultFontStyle, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -54,8 +54,8 @@ function CanvasBackground() {
   const offsetX = camera.x * camera.z
   const offsetY = camera.y * camera.z
   const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : '#C2C8C1'
-  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : 'var(--vellum-grid-line)'
-  const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(194, 200, 193, 0.72)'
+  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : '#E3E2DF'
+  const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : '#C2C8C1'
 
   const backgroundImage = mode === 'dots'
     ? `radial-gradient(circle, ${dotColor} 1.3px, transparent 1.3px)`
@@ -467,12 +467,13 @@ function FileExplorer({
       </div>
       <label className="explorer-filter">
         <span className="material-symbols-outlined" aria-hidden="true">search</span>
-        <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter files…" aria-label="Filter project files" />
+        <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter files..." aria-label="Filter project files" />
       </label>
       <div className="explorer-section-label">
         <span>EXPLORER</span>
-        <span>{files.filter((file) => !file.isDirectory).length} files</span>
+        <span className="tabular-nums">{files.filter((file) => !file.isDirectory).length} files</span>
       </div>
+      <div className="vellum-drag-hint">Drag → Canvas</div>
       <div className="explorer-tree" role="group" aria-label="Workspace files">
         {files.length === 0 ? (
           <div className="explorer-empty">
@@ -483,6 +484,54 @@ function FileExplorer({
       </div>
       <div className="explorer-drop-note">Drop files here to add them to the project</div>
     </section>
+  )
+}
+
+function BoardPreview({ index, name }: { index: number; name: string }) {
+  const variants = ['live', 'tokens', 'flow', 'checklist'] as const
+  const variant = variants[index % variants.length]
+  const seed = name.length + index
+  if (variant === 'live') {
+    return (
+      <span className="dashboard-board-preview preview-live" aria-hidden="true">
+        <span className="preview-live-badge">LIVE</span>
+        <span className="preview-dot-grid" />
+        <span className="preview-note" style={{ transform: `rotate(${(seed % 3) - 1}deg)` }}>
+          <span className="preview-note-title">Idea</span>
+          <span className="preview-note-line" />
+          <span className="preview-note-line short" />
+        </span>
+      </span>
+    )
+  }
+  if (variant === 'tokens') {
+    return (
+      <span className="dashboard-board-preview preview-tokens" aria-hidden="true">
+        <span className="preview-token-swatch" style={{ background: '#143D2B' }} />
+        <span className="preview-token-swatch" style={{ background: '#D8E2D7' }} />
+        <span className="preview-token-swatch" style={{ background: '#D95D39' }} />
+        <span className="preview-token-swatch" style={{ background: '#FAF9F6', border: '1px solid #C2C8C1' }} />
+        <span className="preview-token-label">Color tokens</span>
+      </span>
+    )
+  }
+  if (variant === 'flow') {
+    return (
+      <span className="dashboard-board-preview preview-flow" aria-hidden="true">
+        <span className="preview-flow-pill">Brief</span>
+        <span className="preview-flow-arrow" />
+        <span className="preview-flow-pill is-accent">Design</span>
+        <span className="preview-flow-arrow" />
+        <span className="preview-flow-pill">Ship</span>
+      </span>
+    )
+  }
+  return (
+    <span className="dashboard-board-preview preview-checklist" aria-hidden="true">
+      <span className="preview-check-row"><span className="preview-check is-done" />Sprint plan</span>
+      <span className="preview-check-row"><span className="preview-check is-done" />Review</span>
+      <span className="preview-check-row"><span className="preview-check" />Ship notes</span>
+    </span>
   )
 }
 
@@ -532,15 +581,16 @@ function BoardOverview({
         <section className="dashboard-sidebar-section">
           <p className="dashboard-section-label">WORKSPACE</p>
           <div className="dashboard-stat-grid">
-            <div className="dashboard-stat-card"><strong>{boards.length}</strong><span>Active boards</span></div>
-            <div className="dashboard-stat-card"><strong>{recentFiles.length}</strong><span>Project files</span></div>
+            <div className="dashboard-stat-card"><strong className="tabular-nums">{boards.length}</strong><span>Active boards</span></div>
+            <div className="dashboard-stat-card"><strong className="tabular-nums">{recentFiles.length}</strong><span>Project files</span></div>
           </div>
         </section>
         <section className="dashboard-sidebar-section">
           <p className="dashboard-section-label">COLLECTIONS</p>
           <button className="dashboard-collection is-active" type="button" aria-pressed="true" onClick={onRefresh}>
-            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>All boards</span><small>{boards.length}</small>
+            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>All Boards</span><small className="tabular-nums">{boards.length}</small>
           </button>
+          <p className="dashboard-muted dashboard-muted-note">Starred, Shared with team, and Team Online appear only when real workspace data exists.</p>
         </section>
         <section className="dashboard-sidebar-section dashboard-recent-files">
           <div className="dashboard-sidebar-heading"><p className="dashboard-section-label">RECENT FILES</p><button type="button" onClick={onOpenFiles}>Open editor</button></div>
@@ -555,10 +605,9 @@ function BoardOverview({
       </aside>
       <div className="dashboard-main">
         <header className="dashboard-page-heading">
-          <div><p className="eyebrow">WORKSPACE BOARDS</p><h1>Workspace boards</h1><p className="overview-description">Jump back into a collaborative canvas or open a linked project file.</p></div>
+          <div><p className="eyebrow eyebrow-doto">WORKSPACE BOARDS</p><h1>Workspace boards</h1><p className="overview-description">Jump back into a collaborative canvas or open a linked project file.</p></div>
           <div className="dashboard-heading-actions">
             <button className="workspace-quiet-button" type="button" onClick={() => importRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload_file</span>Import file</button>
-            <button className="workspace-primary-button" type="button" onClick={onCreate}><span className="material-symbols-outlined" aria-hidden="true">add</span>New board</button>
             <input ref={importRef} type="file" multiple hidden onChange={handleImport} />
           </div>
         </header>
@@ -566,9 +615,9 @@ function BoardOverview({
         {!loading && error && <p className="workspace-message workspace-error" role="alert">{error}</p>}
         {!loading && !error && (
           <div className="dashboard-board-grid">
-            {visibleBoards.map((board) => (
+            {visibleBoards.map((board, index) => (
               <button className="dashboard-board-card" key={board.id} type="button" onClick={() => onOpen(board.id)}>
-                <span className="dashboard-board-preview" aria-hidden="true"><span className="dashboard-preview-frame" /><span className="dashboard-preview-note" /><span className="dashboard-preview-stroke" /></span>
+                <BoardPreview index={index} name={board.name} />
                 <span className="dashboard-board-details">
                   <span className="dashboard-board-title">{board.name}</span>
                   <span className="dashboard-board-meta">Edited {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(board.updatedAt))}</span>
@@ -577,7 +626,7 @@ function BoardOverview({
               </button>
             ))}
             <button className="dashboard-create-card" type="button" onClick={onCreate}>
-              <span className="dashboard-create-icon material-symbols-outlined" aria-hidden="true">add</span><strong>Create a blank board</strong><span>Start blank, or import Markdown and other files above.</span>
+              <span className="dashboard-create-icon material-symbols-outlined" aria-hidden="true">add</span><strong>Create a blank board</strong><span>Start blank, or import Markdown and other files from the header.</span>
             </button>
             {visibleBoards.length === 0 && visibleFiles.length === 0 && (
               query ? (
@@ -765,48 +814,18 @@ function FileEditor({
   )
 }
 
-type WorkshopTemplateId = 'brainstorm' | 'retrospective' | 'sprint'
-
-
-const WORKSHOP_TEMPLATES: Record<WorkshopTemplateId, {
-  sections: Array<{ name: string; color: 'blue' | 'green' | 'orange'; prompts: Array<{ text: string; color: 'yellow' | 'blue' | 'green' | 'orange' }> }>
-}> = {
-  brainstorm: {
-    sections: [
-      { name: 'Ideas', color: 'blue', prompts: [{ text: 'What could we try?', color: 'yellow' }, { text: 'Think bigger. What if…', color: 'orange' }] },
-      { name: 'Questions', color: 'green', prompts: [{ text: 'What do we need to learn?', color: 'blue' }, { text: 'What is still unclear?', color: 'yellow' }] },
-      { name: 'Constraints', color: 'orange', prompts: [{ text: 'What should we keep in mind?', color: 'green' }, { text: 'What might get in the way?', color: 'orange' }] },
-    ],
-  },
-  retrospective: {
-    sections: [
-      { name: 'Went well', color: 'green', prompts: [{ text: 'What should we keep doing?', color: 'green' }, { text: 'What are we proud of?', color: 'yellow' }] },
-      { name: 'Could improve', color: 'orange', prompts: [{ text: 'What felt harder than it needed to?', color: 'orange' }, { text: 'What should change?', color: 'yellow' }] },
-      { name: 'Actions', color: 'blue', prompts: [{ text: 'What will we try next?', color: 'blue' }, { text: 'Who will take the lead?', color: 'green' }] },
-    ],
-  },
-  sprint: {
-    sections: [
-      { name: 'Goals', color: 'blue', prompts: [{ text: 'What does success look like?', color: 'blue' }, { text: 'What is the main outcome?', color: 'yellow' }] },
-      { name: 'Tasks', color: 'green', prompts: [{ text: 'Break the work into small steps.', color: 'green' }, { text: 'Who is working on this?', color: 'yellow' }] },
-      { name: 'Risks & questions', color: 'orange', prompts: [{ text: 'What could block us?', color: 'orange' }, { text: 'What do we need to decide?', color: 'yellow' }] },
-    ],
-  },
-}
-
 function StudioZoomControls() {
   const editor = useEditor()
   const zoom = useValue('studio zoom level', () => editor.getCamera().z, [editor])
   return (
-    <div className="studio-zoom-control" role="toolbar" aria-label="Canvas zoom">
+    <div className="studio-zoom-control vellum-zoom-pill" role="toolbar" aria-label="Canvas zoom">
       <button type="button" aria-label="Zoom out" onClick={() => editor.zoomOut()}><span className="material-symbols-outlined" aria-hidden="true">remove</span></button>
-      <output>{Math.round(zoom * 100)}%</output>
+      <output className="tabular-nums">{Math.round(zoom * 100)}%</output>
       <button type="button" aria-label="Zoom in" onClick={() => editor.zoomIn()}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
-      <span className="studio-control-divider" />
-      <button type="button" aria-label="Fit board to view" onClick={() => editor.zoomToFit({ animation: { duration: 220 } })}><span className="material-symbols-outlined" aria-hidden="true">fit_screen</span></button>
     </div>
   )
 }
+
 
 function usePopoverDismissal(refs: Array<{ current: HTMLElement | null }>, open: boolean, onClose: () => void) {
   useEffect(() => {
@@ -826,6 +845,15 @@ function usePopoverDismissal(refs: Array<{ current: HTMLElement | null }>, open:
     }
   }, [open, onClose, refs])
 }
+const VELLUM_INKS = [
+  { id: 'green', label: 'Botanical Pine', hex: '#143D2B' },
+  { id: 'black', label: 'Charcoal', hex: '#1B1C1A' },
+  { id: 'grey', label: 'Stone', hex: '#576158' },
+  { id: 'orange', label: 'Terracotta', hex: '#D95D39' },
+] as const
+
+type InkId = typeof VELLUM_INKS[number]['id']
+type PenMode = 'pen' | 'marker' | 'laser'
 
 function BoardEditor({
   roomId,
@@ -878,11 +906,6 @@ function BoardEditor({
   })
   const editorRef = useRef<Editor | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
-  const [templatesOpen, setTemplatesOpen] = useState(false)
-  const [timerOpen, setTimerOpen] = useState(false)
-  const [timerMinutes, setTimerMinutes] = useState(5)
-  const [timerRemaining, setTimerRemaining] = useState(5 * 60)
-  const [timerRunning, setTimerRunning] = useState(false)
   const [licenseKey, setLicenseKey] = useState<string | null>(null)
   const [configFailed, setConfigFailed] = useState(false)
   const [dropActive, setDropActive] = useState(false)
@@ -890,27 +913,27 @@ function BoardEditor({
   const [backgroundMode, setBackgroundMode] = useState<CanvasBackgroundMode>(() => readCanvasBackground(roomId))
   const [filesPanelOpen, setFilesPanelOpen] = useState(() => window.innerWidth >= 1500 && window.innerWidth / Math.max(window.innerHeight, 1) > 1.72)
   const [boardMenuOpen, setBoardMenuOpen] = useState(false)
+  const [penMode, setPenMode] = useState<PenMode>('pen')
+  const [activeInk, setActiveInk] = useState<InkId>('green')
+  const [activeTool, setActiveTool] = useState('select')
   const boardMenuRef = useRef<HTMLDivElement>(null)
-  const quickActionsRef = useRef<HTMLDivElement>(null)
-  const templatesMenuRef = useRef<HTMLDivElement>(null)
-  const timerMenuRef = useRef<HTMLElement>(null)
   const closePopovers = useCallback(() => {
     setBoardMenuOpen(false)
-    setTemplatesOpen(false)
-    setTimerOpen(false)
   }, [])
-  const popoverRefs = useMemo(() => [boardMenuRef, quickActionsRef, templatesMenuRef, timerMenuRef], [])
+  const popoverRefs = useMemo(() => [boardMenuRef], [])
   usePopoverDismissal(popoverRefs, boardMenuOpen, closePopovers)
-  usePopoverDismissal(popoverRefs, templatesOpen, closePopovers)
-  usePopoverDismissal(popoverRefs, timerOpen, closePopovers)
   const [studioMode, setStudioMode] = useState<'contribute' | 'create' | 'present'>('create')
   const editorComponents = useMemo(
     () => ({
       ...(pluginProps.components ?? {}),
       Background: CanvasBackground,
       Grid: null,
-      // Keep the SDK's native tool overflow, QuickActions, and StylePanel.
-      // Hide only controls replaced by the surrounding Vellum workspace.
+      Toolbar: null,
+      StylePanel: null,
+      ZoomMenu: null,
+      ActionsMenu: null,
+      QuickActions: null,
+      HelpMenu: null,
       MainMenu: null,
       PageMenu: null,
       NavigationPanel: null,
@@ -931,16 +954,37 @@ function BoardEditor({
     mountPlugins(editor)
     editor.setStyleForNextShapes(DefaultColorStyle, 'green')
     editor.setStyleForNextShapes(DefaultFontStyle, 'draw')
+    editor.setCurrentTool('select')
+    setActiveTool(editor.getCurrentToolId())
+    editor.on('event', () => {
+      setActiveTool(editor.getCurrentToolId())
+    })
   }, [])
 
   const selectTool = useCallback((tool: string) => {
     editorRef.current?.setCurrentTool(tool)
+    setActiveTool(tool)
+    if (tool === 'draw' || tool === 'highlight' || tool === 'laser') {
+      setPenMode(tool === 'draw' ? 'pen' : tool === 'highlight' ? 'marker' : 'laser')
+    }
   }, [])
 
+  const applyInk = useCallback((ink: InkId) => {
+    setActiveInk(ink)
+    const editor = editorRef.current
+    if (!editor) return
+    editor.setStyleForNextShapes(DefaultColorStyle, ink)
+    editor.setStyleForSelectedShapes(DefaultColorStyle, ink)
+  }, [])
+
+  const applyPenMode = useCallback((mode: PenMode) => {
+    setPenMode(mode)
+    const tool = mode === 'pen' ? 'draw' : mode === 'marker' ? 'highlight' : 'laser'
+    selectTool(tool)
+  }, [selectTool])
+
   // Project-file cells dispatch OPEN_PROJECT_FILE_EVENT (see plugins/cells.tsx);
-  // route it to the same onOpenFile the file explorer uses. Note: while a board
-  // room is open this only records the selection (pre-existing behaviour; the
-  // board view takes precedence over the file editor in WorkspaceApp's render).
+  // route it to the same onOpenFile the file explorer uses.
   useEffect(() => {
     const handler = (event: Event) => {
       const path = (event as CustomEvent<string>).detail
@@ -949,16 +993,6 @@ function BoardEditor({
     window.addEventListener(OPEN_PROJECT_FILE_EVENT, handler)
     return () => window.removeEventListener(OPEN_PROJECT_FILE_EVENT, handler)
   }, [onOpenFile])
-
-  useEffect(() => {
-    if (!timerRunning) return
-    const interval = window.setInterval(() => setTimerRemaining((current) => Math.max(0, current - 1)), 1000)
-    return () => window.clearInterval(interval)
-  }, [timerRunning])
-
-  useEffect(() => {
-    if (timerRemaining === 0) setTimerRunning(false)
-  }, [timerRemaining])
 
   useEffect(() => {
     try {
@@ -984,80 +1018,6 @@ function BoardEditor({
       })
     return () => { cancelled = true }
   }, [])
-
-  const getCanvasCenter = useCallback((editor: Editor) => {
-    const bounds = stageRef.current?.getBoundingClientRect()
-    const screenPoint = bounds
-      ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
-      : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
-    return editor.screenToPage(screenPoint)
-  }, [])
-
-  const addSectionFrame = useCallback(() => {
-    const editor = editorRef.current
-    if (!editor) return
-    const point = getCanvasCenter(editor)
-    const frameId = createShapeId()
-    editor.createShape({
-      id: frameId,
-      type: 'frame',
-      x: point.x - 360,
-      y: point.y - 220,
-      props: { w: 720, h: 440, name: 'New section', color: 'green' },
-    })
-    editor.select(frameId)
-  }, [getCanvasCenter])
-
-  const addWorkshopTemplate = useCallback((templateId: WorkshopTemplateId) => {
-    const editor = editorRef.current
-    if (!editor) return
-    const template = WORKSHOP_TEMPLATES[templateId]
-    const point = getCanvasCenter(editor)
-    const frameWidth = 284
-    const frameHeight = 430
-    const frameGap = 26
-    const totalWidth = template.sections.length * frameWidth + (template.sections.length - 1) * frameGap
-    const startX = point.x - totalWidth / 2
-    const startY = point.y - frameHeight / 2
-    template.sections.forEach((section, index) => {
-      const frameId = createShapeId()
-      editor.createShape({
-        id: frameId,
-        type: 'frame',
-        x: startX + index * (frameWidth + frameGap),
-        y: startY,
-        props: { w: frameWidth, h: frameHeight, name: section.name, color: section.color },
-      })
-      section.prompts.forEach((prompt, promptIndex) => {
-        editor.createShape({
-          id: createShapeId(),
-          type: 'note',
-          parentId: frameId,
-          x: 22,
-          y: 68 + promptIndex * 152,
-          props: {
-            color: prompt.color,
-            labelColor: 'black',
-            richText: toRichText(prompt.text),
-            size: 'm',
-            font: 'draw',
-            align: 'middle',
-            verticalAlign: 'middle',
-          },
-        })
-      })
-    })
-    setTemplatesOpen(false)
-    editor.zoomToFit({ animation: { duration: 240 } })
-  }, [getCanvasCenter])
-
-  const setTimerPreset = useCallback((minutes: number) => {
-    setTimerMinutes(minutes)
-    setTimerRemaining(minutes * 60)
-    setTimerRunning(false)
-  }, [])
-
-  const formattedTimer = String(Math.floor(timerRemaining / 60)).padStart(2, '0') + ':' + String(timerRemaining % 60).padStart(2, '0')
 
   const insertProjectFile = useCallback(async (editor: Editor, path: string, point: { x: number; y: number }) => {
     const fileName = path.split('/').at(-1) ?? 'project-file'
@@ -1087,12 +1047,12 @@ function BoardEditor({
       const response = await fetch('/api/files/content?path=' + encodeURIComponent(path))
       if (!response.ok) throw new Error('Unable to load the project file.')
       const { content } = await response.json() as { content: string }
-      createCell('vellum-markdown-cell', 360, 260, content)
+      createCell('vellum-markdown-cell', 520, 420, content)
     } else if (isTextFile(path)) {
       const response = await fetch('/api/files/content?path=' + encodeURIComponent(path))
       if (!response.ok) throw new Error('Unable to load the project file.')
       const { content } = await response.json() as { content: string }
-      createCell('vellum-code-cell', 420, 280, content)
+      createCell('vellum-code-cell', 560, 360, content)
     } else {
       createCell('vellum-file-cell', 260, 96, '')
     }
@@ -1171,6 +1131,18 @@ function BoardEditor({
     return () => onInsertFileReady(null)
   }, [addProjectFileToCanvas, onInsertFileReady])
 
+  const duplicateSelection = useCallback(() => {
+    const editor = editorRef.current
+    if (!editor) return
+    editor.duplicateShapes(editor.getSelectedShapeIds())
+  }, [])
+
+  const deleteSelection = useCallback(() => {
+    const editor = editorRef.current
+    if (!editor) return
+    editor.deleteShapes(editor.getSelectedShapeIds())
+  }, [])
+
   if (licenseKey === null) return <div className="canvas-loading">Starting your board…</div>
   if (configFailed && import.meta.env.PROD) {
     return <div className="canvas-state"><h2>Server configuration unavailable</h2><p>Check that the Node server is running, then reload this page.</p></div>
@@ -1179,6 +1151,33 @@ function BoardEditor({
   if (!licenseKey && import.meta.env.PROD && !keylessDevelopmentMode) {
     return <div className="canvas-state"><h2>tldraw license key required</h2><p>Production use over HTTPS on this hostname requires a valid tldraw license key. Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the official tldraw license information</a></div>
   }
+
+  const railButtons: Array<{ id: string; label: string; icon: string; tool?: string; action?: () => void; dividerAfter?: boolean }> = [
+    { id: 'select', label: 'Select', icon: 'near_me', tool: 'select' },
+    { id: 'hand', label: 'Pan', icon: 'pan_tool', tool: 'hand', dividerAfter: true },
+    { id: 'draw', label: 'Draw', icon: 'ink_pen', tool: 'draw' },
+    { id: 'geo', label: 'Shapes', icon: 'interests', tool: 'geo' },
+    { id: 'note', label: 'Sticky Note', icon: 'sticky_note_2', tool: 'note' },
+    { id: 'text', label: 'Text', icon: 'title', tool: 'text' },
+    { id: 'arrow', label: 'Arrow', icon: 'north_east', tool: 'arrow' },
+    { id: 'frame', label: 'Frame', icon: 'crop_free', tool: 'frame' },
+    { id: 'asset', label: 'Image', icon: 'image', action: () => {
+      const input = document.createElement('input')
+      input.type = 'file'
+      input.accept = 'image/*,video/*'
+      input.multiple = true
+      input.onchange = () => {
+        const editor = editorRef.current
+        const files = Array.from(input.files ?? [])
+        if (!editor || files.length === 0) return
+        const bounds = stageRef.current?.getBoundingClientRect()
+        const point = editor.screenToPage(bounds ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 } : { x: window.innerWidth / 2, y: window.innerHeight / 2 })
+        void editor.putExternalContent({ type: 'files', files, point })
+      }
+      input.click()
+    } },
+    { id: 'eraser', label: 'Eraser', icon: 'ink_eraser', tool: 'eraser' },
+  ]
 
   return (
     <div
@@ -1209,7 +1208,7 @@ function BoardEditor({
       <header className="studio-canvas-header">
         <div className="studio-header-pill studio-header-left">
           <div className="studio-board-switcher" ref={boardMenuRef}>
-            <button type="button" className="studio-board-trigger" aria-expanded={boardMenuOpen} aria-haspopup="true" onClick={() => { setTemplatesOpen(false); setTimerOpen(false); setBoardMenuOpen((value) => !value) }}>
+            <button type="button" className="studio-board-trigger" aria-expanded={boardMenuOpen} aria-haspopup="true" onClick={() => { setBoardMenuOpen((value) => !value) }}>
               <VellumMark /><span>{boardTitle}</span>
               <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
             </button>
@@ -1236,15 +1235,10 @@ function BoardEditor({
           <button type="button" className="studio-icon-button" title="Redo · Ctrl/⌘ Shift Z" aria-label="Redo" onClick={() => editorRef.current?.redo()}><span className="material-symbols-outlined" aria-hidden="true">redo</span></button>
           <span className="studio-header-separator" />
           <div className="studio-background-switch" role="group" aria-label="Canvas background">
-            <button type="button" aria-label="Plain canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}><span className="material-symbols-outlined" aria-hidden="true">check_box_outline_blank</span></button>
-            <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}><span className="material-symbols-outlined" aria-hidden="true">grain</span></button>
-            <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}><span className="material-symbols-outlined" aria-hidden="true">grid_on</span></button>
+            <button type="button" aria-label="Blank canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}>Blank</button>
+            <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}>Dots</button>
+            <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}>Grid</button>
           </div>
-          <span className="studio-header-separator" />
-          <span className={'studio-sync-indicator is-' + (store.status === 'synced-remote' ? 'saved' : store.status === 'error' ? 'error' : 'syncing')} role="status" aria-live="polite" title={store.status === 'synced-remote' ? 'All changes synced' : store.status === 'error' ? 'Connection lost; changes may not be saved' : 'Syncing changes…'}>
-            <span className="studio-sync-dot" aria-hidden="true" />
-            <span className="studio-sync-text">{store.status === 'synced-remote' ? 'Saved' : store.status === 'error' ? 'Offline' : 'Syncing…'}</span>
-          </span>
         </div>
 
         <nav className="studio-header-pill studio-mode-switch" aria-label="Canvas mode">
@@ -1273,55 +1267,76 @@ function BoardEditor({
         </div>
       </header>
 
-      <div className="studio-mobile-background-switch studio-background-switch" role="group" aria-label="Canvas background">
-        <button type="button" aria-label="Plain canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}><span className="material-symbols-outlined" aria-hidden="true">check_box_outline_blank</span></button>
-        <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}><span className="material-symbols-outlined" aria-hidden="true">grain</span></button>
-        <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}><span className="material-symbols-outlined" aria-hidden="true">grid_on</span></button>
+      <div className="vellum-tool-rail" aria-label="Canvas tools">
+        {railButtons.map((button) => (
+          <Fragment key={button.id}>
+            <button
+              type="button"
+              className={'vellum-rail-button' + ((button.tool && activeTool === button.tool) ? ' is-active' : '')}
+              aria-label={button.label}
+              aria-pressed={button.tool ? activeTool === button.tool : undefined}
+              title={button.label}
+              onClick={() => button.tool ? selectTool(button.tool) : button.action?.()}
+            >
+              <span className="material-symbols-outlined" aria-hidden="true">{button.icon}</span>
+              <span className="vellum-rail-label">{button.label}</span>
+            </button>
+            {button.dividerAfter && <span className="vellum-rail-divider" aria-hidden="true" />}
+          </Fragment>
+        ))}
       </div>
 
       {filesPanelOpen && (
-        <div className="studio-file-browser">
-          {filesLoading && files.length === 0 ? <p className="explorer-loading">Loading files…</p> :
-           filesError ? <div className="explorer-load-error"><p>{filesError}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></div> :
-           <FileExplorer
-             files={files}
-             selectedPath={null}
-             activeDirectory={activeDirectory}
-             onSelect={onOpenFile}
-             onDirectoryChange={onDirectoryChange}
-             onUpload={onUploadFiles}
-             onCreateFile={onCreateFile}
-             onCreateFolder={onCreateFolder}
-             onDelete={onDeleteFile}
-             onAddToBoard={onAddFileToBoard}
-           />}
-        </div>
-      )}
-
-
-      <div className="canvas-quick-actions" ref={quickActionsRef}>
-        <button type="button" onClick={addSectionFrame}><span className="material-symbols-outlined" aria-hidden="true">border_outer</span>Section</button>
-        <button type="button" className={templatesOpen ? 'is-active' : ''} aria-expanded={templatesOpen} aria-haspopup="true" onClick={() => { setBoardMenuOpen(false); setTimerOpen(false); setTemplatesOpen((value) => !value) }}><span className="material-symbols-outlined" aria-hidden="true">grid_view</span>Templates</button>
-        <button type="button" className={timerOpen ? 'is-active' : ''} aria-expanded={timerOpen} aria-haspopup="true" onClick={() => { setBoardMenuOpen(false); setTemplatesOpen(false); setTimerOpen((value) => !value) }}><span className="material-symbols-outlined" aria-hidden="true">timer</span>Timer {timerRunning ? formattedTimer : ''}</button>
-      </div>
-      {templatesOpen && (
-        <div className="studio-templates-menu" ref={templatesMenuRef}>
-          <p className="dashboard-section-label">WORKSHOP STARTERS</p>
-          <button type="button" onClick={() => addWorkshopTemplate('brainstorm')}>Brainstorm</button>
-          <button type="button" onClick={() => addWorkshopTemplate('retrospective')}>Retrospective</button>
-          <button type="button" onClick={() => addWorkshopTemplate('sprint')}>Sprint planning</button>
-        </div>
-      )}
-      {timerOpen && (
-        <section className="studio-timer-menu" ref={timerMenuRef} aria-label="Session timer">
-          <strong>Session timer</strong><output>{formattedTimer}</output>
-          <div className="timer-presets">{[5, 10, 15].map((minutes) => <button key={minutes} type="button" aria-pressed={timerMinutes === minutes} className={timerMinutes === minutes ? 'is-selected' : ''} onClick={() => setTimerPreset(minutes)}>{minutes} min</button>)}</div>
-          <div className="timer-actions">
-            <button type="button" disabled={timerRemaining === 0} onClick={() => setTimerRunning((value) => !value)}>{timerRunning ? 'Pause' : 'Start'}</button>
-            <button type="button" onClick={() => { setTimerRunning(false); setTimerRemaining(timerMinutes * 60) }}>Reset</button>
+        <div className="studio-file-browser vellum-file-browser">
+          <div className="vellum-file-browser-inner">
+            {filesLoading && files.length === 0 ? <p className="explorer-loading">Loading files…</p> :
+             filesError ? <div className="explorer-load-error"><p>{filesError}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></div> :
+             <FileExplorer
+               files={files}
+               selectedPath={null}
+               activeDirectory={activeDirectory}
+               onSelect={onOpenFile}
+               onDirectoryChange={onDirectoryChange}
+               onUpload={onUploadFiles}
+               onCreateFile={onCreateFile}
+               onCreateFolder={onCreateFolder}
+               onDelete={onDeleteFile}
+               onAddToBoard={onAddFileToBoard}
+             />}
           </div>
-        </section>
+          <div className="vellum-pen-style" aria-label="Pen and style">
+            <p className="dashboard-section-label">PEN &amp; STYLE</p>
+            <div className="vellum-mode-switch" role="group" aria-label="Drawing mode">
+              {(['pen', 'marker', 'laser'] as const).map((mode) => (
+                <button key={mode} type="button" className={penMode === mode ? 'is-active' : ''} aria-pressed={penMode === mode} onClick={() => applyPenMode(mode)}>
+                  {mode === 'pen' ? 'Pen' : mode === 'marker' ? 'Marker' : 'Laser'}
+                </button>
+              ))}
+            </div>
+            <div className="vellum-ink-swatches" role="group" aria-label="Ink color">
+              {VELLUM_INKS.map((ink) => (
+                <button
+                  key={ink.id}
+                  type="button"
+                  className={'vellum-ink-swatch' + (activeInk === ink.id ? ' is-active' : '')}
+                  aria-label={ink.label}
+                  aria-pressed={activeInk === ink.id}
+                  title={ink.label}
+                  style={{ backgroundColor: ink.hex }}
+                  onClick={() => applyInk(ink.id)}
+                />
+              ))}
+            </div>
+            <p className="vellum-style-note">Cursors are shown live by tldraw when others join this board.</p>
+          </div>
+        </div>
       )}
+
+      <div className="studio-quick-actions vellum-bottom-bar">
+        <button type="button" onClick={duplicateSelection}><span className="material-symbols-outlined" aria-hidden="true">content_copy</span>Duplicate</button>
+        <button type="button" onClick={deleteSelection}><span className="material-symbols-outlined" aria-hidden="true">delete</span>Delete</button>
+        <span className="vellum-user-dot" title={username} aria-label={'Active user: ' + username}>{username.slice(0, 1).toUpperCase()}</span>
+      </div>
     </div>
   )
 }
