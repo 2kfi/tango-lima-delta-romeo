@@ -3278,3 +3278,1015 @@ button {
     outline-color: Highlight !important;
   }
 }
+
+
+/* --------------------------------------------------------------------------
+   TLDR Studio design system
+   Source: AGENTS.md — warm stone surfaces, forest-green actions, 8pt rhythm.
+   -------------------------------------------------------------------------- */
+:root {
+  color-scheme: light;
+  color: #1b1c1a;
+  background: #faf9f6;
+  font-family: "Inter", ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body,
+#root {
+  background: #faf9f6;
+  color: #1b1c1a;
+}
+
+.workspace-shell,
+.auth-screen {
+  --workspace-ink: #1b1c1a;
+  --workspace-muted: #424843;
+  --workspace-line: #c2c8c1;
+  --workspace-paper: #ffffff;
+  --workspace-canvas: #faf9f6;
+  --workspace-accent: #1f3626;
+  color: var(--workspace-ink);
+  background: var(--workspace-canvas);
+}
+
+.workspace-shell *,
+.auth-screen * {
+  box-sizing: border-box;
+}
+
+.workspace-sidebar,
+.workspace-dock,
+.workspace-topbar,
+.sidebar-user,
+.dock-heading,
+.chat-composer {
+  background: #ffffff;
+}
+
+.workspace-sidebar {
+  border-inline-end-color: #c2c8c1;
+}
+
+.sidebar-brand {
+  min-height: 64px;
+  padding-inline: 18px;
+  border-bottom-color: #e3e2df;
+  color: #1b1c1a;
+  font-size: 0.8rem;
+  font-weight: 700;
+}
+
+.brand-mark {
+  width: 34px;
+  height: 34px;
+  flex-basis: 34px;
+  border-radius: 10px;
+  background: #1f3626;
+  color: #cee9d2;
+  font-family: "Doto", ui-monospace, monospace;
+  font-size: 1rem;
+  font-weight: 900;
+  letter-spacing: -0.09em;
+  line-height: 1;
+}
+
+.workspace-brand {
+  color: #29332b;
+  font-size: 0.82rem;
+  font-weight: 700;
+}
+
+.workspace-brand .brand-mark {
+  width: 40px;
+  height: 40px;
+  flex-basis: 40px;
+  border-radius: 12px;
+  font-size: 1.2rem;
+}
+
+.workspace-topbar {
+  min-height: 64px;
+  padding-inline: 20px;
+  border-bottom-color: #e3e2df;
+  background: #ffffff;
+}
+
+.workspace-main {
+  grid-template-rows: 64px minmax(0, 1fr);
+  background: #faf9f6;
+}
+
+.workspace-breadcrumb {
+  color: #576158;
+}
+
+.workspace-breadcrumb strong {
+  color: #1b1c1a;
+  font-weight: 700;
+}
+
+.workspace-content,
+.overview-view {
+  background: #faf9f6;
+}
+
+.overview-view {
+  padding-block-start: clamp(28px, 4vw, 56px);
+}
+
+.overview-heading {
+  border-bottom-color: #e3e2df;
+}
+
+.overview-heading h1 {
+  color: #1b1c1a;
+  font-weight: 750;
+}
+
+.overview-description,
+.board-section-heading span {
+  color: #576158;
+}
+
+.eyebrow {
+  color: #576158;
+  font-size: 0.64rem;
+  font-weight: 750;
+  letter-spacing: 0.11em;
+}
+
+.workspace-primary-button {
+  border-color: #1f3626;
+  background: #1f3626;
+  color: #ffffff;
+}
+
+.workspace-primary-button:hover:not(:disabled) {
+  border-color: #092112;
+  background: #092112;
+}
+
+.workspace-quiet-button {
+  border-color: #c2c8c1;
+  background: #ffffff;
+  color: #29332b;
+}
+
+.workspace-quiet-button:hover {
+  border-color: #576158;
+  background: #efeeeb;
+}
+
+.workspace-board-card {
+  border-color: #c2c8c1;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 1px 2px rgb(27 28 26 / 4%);
+}
+
+.workspace-board-card:hover {
+  border-color: #576158;
+  background: #ffffff;
+  box-shadow: 0 8px 24px rgb(27 28 26 / 8%);
+}
+
+.board-preview {
+  border-bottom-color: #e3e2df;
+  background-color: #faf9f6;
+  background-image: radial-gradient(#e3e2df 0.8px, transparent 0.8px);
+  background-size: 20px 20px;
+}
+
+.workspace-board-card strong {
+  color: #1b1c1a;
+}
+
+.workspace-board-card small {
+  color: #576158;
+}
+
+.overview-empty {
+  border-color: #c2c8c1;
+  border-radius: 16px;
+  background: #ffffff;
+}
+
+.empty-board-symbol,
+.file-title-icon {
+  border-color: #c2c8c1;
+  background: #f5f3f0;
+  color: #1f3626;
+}
+
+.workspace-sidebar .sidebar-navigation {
+  padding-block: 16px 10px;
+}
+
+.sidebar-nav-item {
+  min-height: 44px;
+  border-radius: 10px;
+  color: #424843;
+}
+
+.sidebar-nav-item > span {
+  color: #576158;
+}
+
+.sidebar-nav-item:hover,
+.sidebar-nav-item:focus-visible {
+  background: #efeeeb;
+  color: #092112;
+}
+
+.sidebar-section-heading {
+  color: #576158;
+  font-family: "Doto", ui-monospace, monospace;
+  letter-spacing: 0.08em;
+}
+
+.sidebar-board-item {
+  min-height: 44px;
+  border-radius: 9px;
+  color: #424843;
+}
+
+.sidebar-board-item:hover,
+.sidebar-board-item.is-current {
+  background: #d8e2d7;
+  color: #092112;
+}
+
+.sidebar-board-item.is-current .sidebar-board-dot {
+  background: #1f3626;
+}
+
+.sidebar-user {
+  border-top-color: #e3e2df;
+}
+
+.user-avatar {
+  background: #d8e2d7;
+  color: #1f3626;
+}
+
+.sidebar-username {
+  color: #29332b;
+}
+
+.project-explorer {
+  background: #ffffff;
+}
+
+.explorer-heading {
+  padding-inline: 16px 12px;
+}
+
+.explorer-heading h2 {
+  color: #1b1c1a;
+}
+
+.explorer-tools button {
+  width: 44px;
+  height: 44px;
+  color: #576158;
+}
+
+.explorer-tools button:hover,
+.explorer-tools button:focus-visible {
+  background: #efeeeb;
+  color: #092112;
+}
+
+.explorer-section-label {
+  border-color: #e3e2df;
+  color: #576158;
+}
+
+.explorer-row {
+  border-radius: 9px;
+}
+
+.explorer-row:hover {
+  background: #efeeeb;
+}
+
+.explorer-row.is-selected {
+  background: #d8e2d7;
+}
+
+.explorer-entry {
+  min-height: 44px;
+  color: #29332b;
+}
+
+.explorer-entry:focus-visible {
+  outline-color: #1f3626;
+}
+
+.explorer-delete {
+  min-width: 40px;
+  min-height: 44px;
+  color: #576158;
+}
+
+.explorer-add-to-board {
+  min-width: 40px;
+  min-height: 44px;
+}
+
+.explorer-drop-note {
+  border-top-color: #e3e2df;
+  color: #576158;
+}
+
+.workspace-dock {
+  border-inline-start-color: #c2c8c1;
+}
+
+.dock-heading {
+  min-height: 64px;
+  border-bottom-color: #e3e2df;
+}
+
+.dock-heading strong {
+  color: #1b1c1a;
+}
+
+.dock-close {
+  width: 44px;
+  height: 44px;
+  color: #424843;
+}
+
+.chat-room-meta {
+  border-bottom-color: #e3e2df;
+}
+
+.chat-room-mark {
+  background: #d8e2d7;
+  color: #1f3626;
+}
+
+.chat-room-meta strong {
+  color: #1b1c1a;
+}
+
+.chat-room-meta span:last-child,
+.chat-message-meta time {
+  color: #576158;
+}
+
+.chat-message-meta strong {
+  color: #29332b;
+}
+
+.chat-message > p {
+  border-color: #e3e2df;
+  border-radius: 4px 14px 14px;
+  background: #f5f3f0;
+  color: #1b1c1a;
+}
+
+.chat-message.is-mine > p {
+  border-color: #c2c8c1;
+  border-radius: 14px 4px 14px 14px;
+  background: #d8e2d7;
+}
+
+.chat-composer {
+  border-top-color: #e3e2df;
+}
+
+.chat-composer textarea {
+  min-height: 88px;
+  border-color: #c2c8c1;
+  border-radius: 12px;
+  background: #f5f3f0;
+  color: #1b1c1a;
+}
+
+.chat-composer textarea:focus {
+  border-color: #1f3626;
+  box-shadow: 0 0 0 3px rgb(31 54 38 / 12%);
+}
+
+.chat-composer-footer button {
+  min-height: 44px;
+  border-color: #1f3626;
+  border-radius: 10px;
+  background: #1f3626;
+  color: #ffffff;
+}
+
+.chat-composer-footer button:not(:disabled):hover {
+  background: #092112;
+}
+
+.file-workspace {
+  background: #ffffff;
+}
+
+.file-workspace-header {
+  min-height: 72px;
+  border-bottom-color: #e3e2df;
+  background: #ffffff;
+}
+
+.file-title-group h1 {
+  color: #1b1c1a;
+}
+
+.file-title-group p {
+  color: #576158;
+}
+
+.file-mode-switch {
+  border-color: #e3e2df;
+  border-radius: 10px;
+  background: #f5f3f0;
+}
+
+.file-mode-switch button.is-active {
+  color: #092112;
+}
+
+.file-editor-footer {
+  border-top-color: #e3e2df;
+  background: #f5f3f0;
+  color: #576158;
+}
+
+.canvas-stage {
+  background: #faf9f6;
+}
+
+.canvas-quick-actions button {
+  min-height: 44px;
+  border-color: #c2c8c1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #29332b;
+  box-shadow: 0 2px 8px rgb(27 28 26 / 6%);
+}
+
+.canvas-quick-actions button:hover,
+.canvas-quick-actions button:focus-visible {
+  border-color: #576158;
+  background: #efeeeb;
+}
+
+.canvas-background-control {
+  inset-block-start: 12px;
+  inset-inline-start: 12px;
+  min-height: 48px;
+  border-color: #c2c8c1;
+  border-radius: 14px;
+  background: #ffffff;
+  box-shadow: 0 2px 8px rgb(27 28 26 / 6%);
+}
+
+.canvas-background-label {
+  color: #424843;
+}
+
+.canvas-background-option[aria-pressed="true"] {
+  border-color: #576158;
+  background: #d8e2d7;
+}
+
+.canvas-background-preview {
+  border-color: #c2c8c1;
+  background-color: #faf9f6;
+}
+
+/* Floating dark workshop rail: primary canvas actions remain reachable on touch. */
+.canvas-workshop-tools {
+  inset-block-start: auto;
+  inset-block-end: 18px;
+  inset-inline-start: 50%;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  flex-wrap: wrap;
+  justify-content: center;
+  padding: 6px;
+  gap: 4px;
+  transform: translateX(-50%);
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 16px;
+  background: #30312f;
+  box-shadow: 0 8px 28px rgb(27 28 26 / 18%);
+}
+
+.canvas-workshop-tools > button,
+.canvas-tool-menu > button {
+  min-height: 44px;
+  padding-inline: 13px;
+  border-color: transparent;
+  border-radius: 11px;
+  background: transparent;
+  color: #f2f1ed;
+  font-size: 0.74rem;
+  font-weight: 650;
+  box-shadow: none;
+}
+
+.canvas-workshop-tools > button:hover,
+.canvas-tool-menu > button:hover,
+.canvas-workshop-tools > button:focus-visible,
+.canvas-tool-menu > button:focus-visible {
+  border-color: rgb(255 255 255 / 14%);
+  background: #424843;
+  color: #ffffff;
+  outline: none;
+}
+
+.canvas-workshop-tools .canvas-tool-primary {
+  border-color: #455f4b;
+  background: #1f3626;
+  color: #cee9d2;
+}
+
+.canvas-workshop-tools .canvas-tool-primary:hover,
+.canvas-workshop-tools .canvas-tool-primary:focus-visible {
+  border-color: #6d8a73;
+  background: #092112;
+}
+
+.canvas-tool-popover {
+  inset-block-start: auto;
+  inset-block-end: calc(100% + 10px);
+  border-color: #c2c8c1;
+  border-radius: 14px;
+  background: #ffffff;
+  color: #1b1c1a;
+  box-shadow: 0 14px 36px rgb(27 28 26 / 14%);
+}
+
+.template-popover > button {
+  min-height: 60px;
+  border-radius: 10px;
+  color: #29332b;
+}
+
+.template-popover > button:hover,
+.template-popover > button:focus-visible {
+  background: #f5f3f0;
+}
+
+.template-popover > button strong {
+  color: #1b1c1a;
+}
+
+.template-popover > button span {
+  color: #576158;
+}
+
+.timer-popover {
+  color: #1b1c1a;
+}
+
+.timer-actions button,
+.timer-presets button {
+  min-height: 44px;
+  border-radius: 10px;
+}
+
+.timer-actions .timer-start {
+  border-color: #1f3626;
+  background: #1f3626;
+  color: #ffffff;
+}
+
+.canvas-drop-overlay {
+  border-color: #1f3626;
+  border-radius: 16px;
+  background: rgb(216 226 215 / 82%);
+}
+
+.canvas-drop-overlay span {
+  border-color: #c2c8c1;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #092112;
+}
+
+.canvas-license-note {
+  border-color: #c2c8c1;
+  background: #ffffff;
+  color: #424843;
+}
+
+.workspace-toast {
+  border-color: #30312f;
+  border-radius: 12px;
+  background: #30312f;
+  color: #f2f1ed;
+  box-shadow: 0 8px 24px rgb(27 28 26 / 18%);
+}
+
+.auth-screen {
+  padding: 24px;
+  background: #faf9f6;
+}
+
+.auth-card {
+  border-color: #c2c8c1;
+  border-radius: 20px;
+  background: #ffffff;
+  box-shadow: 0 12px 36px rgb(27 28 26 / 7%);
+}
+
+.auth-card h1 {
+  color: #1b1c1a;
+}
+
+.auth-description,
+.auth-switch {
+  color: #576158;
+}
+
+.auth-form label {
+  color: #29332b;
+}
+
+.auth-form input {
+  min-height: 48px;
+  border-color: #c2c8c1;
+  border-radius: 10px;
+  background: #f5f3f0;
+  color: #1b1c1a;
+}
+
+.auth-form input:focus-visible {
+  border-color: #1f3626;
+  outline-color: rgb(31 54 38 / 24%);
+}
+
+.auth-submit {
+  min-height: 48px;
+  margin-top: 16px;
+}
+
+.auth-footnote {
+  border-top-color: #e3e2df;
+  color: #576158;
+}
+
+/* Shared interaction and keyboard affordances. */
+.workspace-shell button:focus-visible,
+.auth-screen button:focus-visible,
+.auth-screen a:focus-visible {
+  outline: 2px solid #1f3626;
+  outline-offset: 2px;
+}
+
+.workspace-shell button,
+.auth-screen button {
+  -webkit-tap-highlight-color: transparent;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .sidebar-nav-item,
+  .sidebar-board-item,
+  .explorer-entry,
+  .explorer-tools button,
+  .explorer-delete,
+  .explorer-add-to-board,
+  .workspace-primary-button,
+  .workspace-quiet-button,
+  .canvas-quick-actions button,
+  .canvas-workshop-tools > button,
+  .canvas-tool-menu > button,
+  .chat-composer-footer button {
+    min-height: 44px;
+  }
+}
+
+/* Tablet landscape keeps navigation visible; chat becomes a right-side drawer. */
+@media (min-width: 961px) and (max-width: 1180px) {
+  .workspace-shell,
+  .workspace-shell.is-dock-closed {
+    display: grid;
+    grid-template-columns: 208px minmax(0, 1fr) 0;
+  }
+
+  .workspace-sidebar {
+    position: relative;
+    inset: auto;
+    display: flex;
+    width: auto;
+    height: 100dvh;
+    transform: none;
+    box-shadow: none;
+  }
+
+  .sidebar-brand {
+    padding-inline: 13px;
+    font-size: 0.72rem;
+  }
+
+  .workspace-main {
+    width: auto;
+    height: 100dvh;
+    grid-template-rows: 64px minmax(0, 1fr);
+  }
+
+  .workspace-topbar {
+    padding-inline: 12px;
+  }
+
+  .workspace-dock,
+  .workspace-shell.is-dock-closed .workspace-dock {
+    position: fixed;
+    z-index: 42;
+    inset-block: 64px 0;
+    inset-inline-end: 0;
+    display: grid;
+    width: min(360px, 42vw);
+    border-inline-start: 1px solid #c2c8c1;
+    box-shadow: -16px 0 36px rgb(27 28 26 / 14%);
+    transform: translateX(105%);
+    transition: transform 180ms ease;
+  }
+
+  .workspace-shell.is-dock-open .workspace-dock {
+    transform: translateX(0);
+  }
+
+  .workspace-dock-backdrop {
+    position: fixed;
+    z-index: 41;
+    inset: 64px 0 0;
+    display: block;
+    border: 0;
+    background: rgb(27 28 26 / 24%);
+  }
+
+  .workspace-backdrop,
+  .mobile-explorer-toggle {
+    display: none;
+  }
+
+  .workspace-panel-toggle {
+    display: inline-flex;
+  }
+
+  .dock-close {
+    display: grid;
+  }
+
+  .canvas-workshop-tools {
+    max-width: calc(100% - 20px);
+  }
+}
+
+/* Compact layouts use touch drawers without removing workspace capabilities. */
+@media (max-width: 960px) {
+  .workspace-shell,
+  .workspace-shell.is-dock-closed {
+    display: block;
+  }
+
+  .workspace-main {
+    width: 100%;
+    height: 100dvh;
+    grid-template-rows: 64px minmax(0, 1fr);
+  }
+
+  .workspace-topbar {
+    gap: 8px;
+    padding-inline: 10px;
+  }
+
+  .workspace-sidebar {
+    position: fixed;
+    z-index: 44;
+    inset-block: 64px 0;
+    inset-inline-start: 0;
+    display: flex;
+    width: min(340px, 88vw);
+    height: calc(100dvh - 64px);
+    transform: translateX(-105%);
+    transition: transform 180ms ease;
+    box-shadow: 12px 0 36px rgb(27 28 26 / 14%);
+  }
+
+  .workspace-sidebar.is-open {
+    transform: translateX(0);
+  }
+
+  .workspace-backdrop {
+    position: fixed;
+    z-index: 43;
+    inset: 64px 0 0;
+    display: block;
+    border: 0;
+    background: rgb(27 28 26 / 25%);
+  }
+
+  .mobile-explorer-toggle {
+    display: grid;
+    width: 44px;
+    height: 44px;
+    flex: 0 0 44px;
+    place-items: center;
+    border: 1px solid #c2c8c1;
+    border-radius: 10px;
+    background: #ffffff;
+    color: #29332b;
+    font-size: 1.05rem;
+  }
+
+  .workspace-panel-toggle {
+    display: inline-flex;
+  }
+
+  .workspace-dock,
+  .workspace-shell.is-dock-closed .workspace-dock {
+    position: fixed;
+    z-index: 42;
+    inset-block: 64px 0;
+    inset-inline-end: 0;
+    display: grid;
+    width: min(390px, 94vw);
+    border-inline-start: 1px solid #c2c8c1;
+    box-shadow: -16px 0 36px rgb(27 28 26 / 14%);
+    transform: translateX(105%);
+    transition: transform 180ms ease;
+  }
+
+  .workspace-shell.is-dock-open .workspace-dock {
+    transform: translateX(0);
+  }
+
+  .workspace-dock-backdrop {
+    position: fixed;
+    z-index: 41;
+    inset: 64px 0 0;
+    display: block;
+    border: 0;
+    background: rgb(27 28 26 / 25%);
+  }
+
+  .dock-close {
+    display: grid;
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .workspace-topbar-actions {
+    gap: 5px;
+  }
+
+  .workspace-topbar .workspace-primary-button,
+  .workspace-topbar .workspace-quiet-button {
+    min-height: 44px;
+    padding-inline: 10px;
+    font-size: 0.68rem;
+  }
+
+  .overview-view {
+    padding: 24px 18px 32px;
+  }
+
+  .canvas-background-control {
+    inset-block-start: 10px;
+    inset-inline-start: 10px;
+  }
+
+  .canvas-workshop-tools {
+    inset-block-end: max(10px, env(safe-area-inset-bottom));
+    max-width: calc(100% - 16px);
+    padding: 5px;
+    gap: 3px;
+  }
+
+  .canvas-workshop-tools > button,
+  .canvas-tool-menu > button {
+    padding-inline: 10px;
+    font-size: 0.68rem;
+  }
+
+  .file-workspace-header {
+    padding-inline: 14px;
+  }
+}
+
+@media (max-width: 560px) {
+  .workspace-topbar {
+    padding-inline: 7px;
+  }
+
+  .workspace-topbar .topbar-new-board {
+    min-height: 40px;
+    padding-inline: 8px;
+    font-size: 0.63rem;
+  }
+
+  .workspace-topbar .mobile-chat-toggle,
+  .workspace-topbar .mobile-back-to-boards {
+    min-height: 40px;
+    padding-inline: 8px;
+    font-size: 0.63rem;
+  }
+
+  .workspace-board-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .workspace-board-card {
+    border-radius: 12px;
+  }
+
+  .canvas-workshop-tools {
+    inset-inline-start: 8px;
+    width: calc(100% - 16px);
+    transform: none;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .canvas-workshop-tools > button,
+  .canvas-tool-menu > button {
+    min-height: 44px;
+    padding-inline: 9px;
+  }
+
+  .canvas-quick-actions {
+    inset-block-start: 7px;
+    inset-inline-end: 7px;
+    gap: 4px;
+  }
+
+  .canvas-quick-actions button {
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 0.62rem;
+  }
+
+  .canvas-background-control {
+    max-width: calc(100% - 150px);
+  }
+
+  .file-workspace-header {
+    gap: 9px;
+    padding: 10px 12px;
+  }
+
+  .file-editor-footer {
+    gap: 8px;
+    padding-inline: 9px;
+  }
+
+  .auth-screen {
+    padding: 14px;
+  }
+
+  .auth-card {
+    padding: 24px 20px;
+  }
+}
+
+/* Logical drawer motion follows right-to-left document direction. */
+[dir="rtl"] .workspace-sidebar {
+  transform: translateX(105%);
+}
+
+[dir="rtl"] .workspace-sidebar.is-open {
+  transform: translateX(0);
+}
+
+[dir="rtl"] .workspace-dock,
+[dir="rtl"] .workspace-shell.is-dock-closed .workspace-dock {
+  transform: translateX(-105%);
+}
+
+[dir="rtl"] .workspace-shell.is-dock-open .workspace-dock {
+  transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .workspace-sidebar,
+  .workspace-dock,
+  .workspace-board-card {
+    transition: none;
+  }
+}
+
+@media (prefers-contrast: more) {
+  .workspace-shell,
+  .workspace-shell * {
+    --workspace-line: #424843;
+  }
+
+  .workspace-board-card,
+  .workspace-quiet-button,
+  .explorer-entry,
+  .chat-composer textarea {
+    border-color: #424843;
+  }
+}
