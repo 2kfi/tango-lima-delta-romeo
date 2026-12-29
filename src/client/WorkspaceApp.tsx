@@ -1846,6 +1846,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                   <input type="search" placeholder="Search boards, files, or notes…" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} />
                 </label>
                 <button className="workspace-primary-button" type="button" onClick={createBoard}><span className="material-symbols-outlined" aria-hidden="true">add</span>New Board</button>
+                <button className="workspace-quiet-button dashboard-chat-button" type="button" aria-pressed={dockOpen} onClick={() => setDockOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">forum</span><span>Chat</span></button>
                 <button className="dashboard-account-button" type="button" title={'Sign out ' + user.username} onClick={() => void handleLogout()}>
                   <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
                   <span className="dashboard-account-copy"><strong>{user.username}</strong><small>Workspace</small></span>
@@ -1867,6 +1868,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                 <button className="workspace-quiet-button" type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((value) => !value)}>
                   <span className="material-symbols-outlined" aria-hidden="true">dock_to_right</span>Files
                 </button>
+                <button className="workspace-quiet-button file-chat-button" type="button" aria-pressed={dockOpen} onClick={() => setDockOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">forum</span>Chat</button>
                 <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
               </div>
             </header>
@@ -1917,8 +1919,8 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           </main>
         </div>
 
-        {roomId && dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
-        {roomId && dockOpen && <WorkspaceDock roomId={roomId} username={user.username} onClose={() => setDockOpen(false)} />}
+        {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
+        {dockOpen && <WorkspaceDock roomId={roomId ?? 'workspace'} username={user.username} onClose={() => setDockOpen(false)} />}
         {notice && <div className="workspace-toast" role="status">{notice}</div>}
       </div>
     </>
