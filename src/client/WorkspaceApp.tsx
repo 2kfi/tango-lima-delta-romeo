@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, createShapeId, startEditingShapeWithRichText, toRichText, uniqueId, useColorMode, useEditor, useValue, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, createShapeId, startEditingShapeWithRichText, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultDashStyle, DefaultFontStyle, DefaultSizeStyle, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -190,6 +190,23 @@ const multiplayerAssets: TLAssetStore = {
   },
 }
 
+function VellumMark({ large = false }: { large?: boolean }) {
+  return (
+    <span className={'vellum-mark' + (large ? ' is-large' : '')} aria-hidden="true">
+      <svg viewBox="0 0 32 32" focusable="false">
+        <path d="M7 4.5h12l6 6v17H7z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M19 4.5v6h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="m10.5 22.5 9.2-9.2 3.1 3.1-9.2 9.2-4.1 1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx="20.6" cy="10.1" r="2.1" fill="#D95D39" />
+      </svg>
+    </span>
+  )
+}
+
+function VellumBrand({ compact = false }: { compact?: boolean }) {
+  return <span className={'vellum-brand' + (compact ? ' is-compact' : '')}><VellumMark /><span className="vellum-wordmark">VELLUM</span></span>
+}
+
 function LoadingScreen({ message = 'Opening workspace…' }: { message?: string }) {
   return <main className="setup-screen"><p className="workspace-loading">{message}</p></main>
 }
@@ -250,18 +267,22 @@ function AuthScreen({
 
   return (
     <main className="auth-screen">
+      <header className="auth-topbar">
+        <div className="auth-brand-pill"><VellumBrand /></div>
+        <span className="auth-version">WORKSPACE v2.4</span>
+      </header>
       <section className="auth-card" aria-labelledby="auth-title">
-        <div className="workspace-brand workspace-brand-auth">
-          <span className="brand-mark">TL</span>
-          <span>TLDR Studio</span>
-        </div>
-        <p className="eyebrow">{isSetup ? 'FIRST RUN' : 'PRIVATE WORKSPACE'}</p>
-        <h1 id="auth-title">{isSetup ? 'Set up your workspace' : isRegister ? 'Create an account' : 'Welcome back'}</h1>
-        <p className="auth-description">
-          {isSetup
-            ? 'Create the first administrator account. Your workspace stays on your server.'
-            : 'Sign in to open your boards and project files.'}
-        </p>
+        <header className="auth-card-heading">
+          <VellumMark large />
+          <h1 id="auth-title">{isSetup ? 'SET UP VELLUM' : isRegister ? 'CREATE YOUR VELLUM ACCOUNT' : 'SIGN IN TO VELLUM'}</h1>
+          <p className="auth-description">
+            {isSetup
+              ? 'Create the first administrator account. Your workspace stays on your server.'
+              : isRegister
+                ? 'Create an account to start working together.'
+                : 'Think on paper. Ship together.'}
+          </p>
+        </header>
         {isSetup && status.setupTokenConfigured === false ? (
           <p className="form-error" role="alert">
             Initial setup is not configured. Set a SETUP_TOKEN of at least 32 characters in the server environment, then restart the service.
@@ -271,61 +292,33 @@ function AuthScreen({
           {isSetup && (
             <>
               <label htmlFor="auth-setup-token">Initial setup token</label>
-              <input
-                id="auth-setup-token"
-                type="password"
-                autoComplete="off"
-                minLength={32}
-                maxLength={128}
-                required
-                value={setupToken}
-                onChange={(event) => setSetupToken(event.target.value)}
-                aria-describedby="auth-setup-help"
-              />
-              <p id="auth-setup-help" className="field-hint">
-                Enter the SETUP_TOKEN configured on the server. It is only used to create the first administrator.
-              </p>
+              <input id="auth-setup-token" type="password" autoComplete="off" minLength={32} maxLength={128} required value={setupToken} onChange={(event) => setSetupToken(event.target.value)} aria-describedby="auth-setup-help" />
+              <p id="auth-setup-help" className="field-hint">Enter the SETUP_TOKEN configured on the server. It is only used to create the first administrator.</p>
             </>
           )}
-          <label htmlFor="auth-username">Username</label>
-          <input
-            id="auth-username"
-            autoComplete="username"
-            minLength={3}
-            maxLength={32}
-            pattern="[a-zA-Z0-9_.-]{3,32}"
-            required
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-          />
+          <label htmlFor="auth-username">{isSetup || isRegister ? 'Username' : 'Workspace username'}</label>
+          <input id="auth-username" autoComplete="username" minLength={3} maxLength={32} pattern="[a-zA-Z0-9_.-]{3,32}" required value={username} onChange={(event) => setUsername(event.target.value)} />
           <label htmlFor="auth-password">Password</label>
-          <input
-            id="auth-password"
-            type="password"
-            autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'}
-            minLength={isSetup || isRegister ? 12 : 1}
-            maxLength={128}
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <input id="auth-password" type="password" autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'} minLength={isSetup || isRegister ? 12 : 1} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
           {(isSetup || isRegister) && <p className="field-hint">Use 12–128 characters. Usernames may contain letters, numbers, dots, underscores, and hyphens.</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="workspace-primary-button auth-submit" type="submit" disabled={busy || (isSetup && status.setupTokenConfigured === false)}>
-            {busy ? 'Please wait…' : isSetup ? 'Create administrator' : isRegister ? 'Create account' : 'Sign in'}
+            {busy ? 'Please wait…' : isSetup ? 'Create administrator' : isRegister ? 'Create account' : 'Sign in to workspace'}
+            {!busy && !isSetup && !isRegister && <span aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>}
           </button>
         </form>
         {!status.setupRequired && status.registrationEnabled && (
           <p className="auth-switch">
-            {isRegister ? 'Already have an account?' : 'Need an account?'}{' '}
+            {isRegister ? 'Already have an account?' : 'New to Vellum?'}{' '}
             <button type="button" className="text-button" onClick={() => { setError(''); setMode(isRegister ? 'login' : 'register') }}>
-              {isRegister ? 'Sign in' : 'Register'}
+              {isRegister ? 'Sign in' : 'Create an account'}
             </button>
           </p>
         )}
-        <p className="auth-footnote">Self-hosted · Your boards and files stay on your server</p>
+        <p className="auth-footnote"><span>Sketch, organize files &amp; ship together~</span><span>Vellum · Self-hosted</span></p>
       </section>
     </main>
+  )
   )
 }
 
@@ -392,6 +385,7 @@ function FileExplorer({
   onAddToBoard?: (path: string) => void
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['']))
+  const [filter, setFilter] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
   function handleUploadChange(event: ChangeEvent<HTMLInputElement>) {
@@ -406,7 +400,8 @@ function FileExplorer({
   }
 
   const renderLevel = (parent: string, depth: number): ReactNode => {
-    const children = files
+    const sourceFiles = filter.trim() ? files.filter((file) => file.name.toLowerCase().includes(filter.trim().toLowerCase())) : files
+    const children = sourceFiles
       .filter((file) => fileParent(file.path) === parent)
       .sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.name.localeCompare(b.name, undefined, { numeric: true }))
 
@@ -493,6 +488,10 @@ function FileExplorer({
           <input ref={inputRef} type="file" multiple hidden onChange={handleUploadChange} />
         </div>
       </div>
+      <label className="explorer-filter">
+        <span className="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter files…" aria-label="Filter project files" />
+      </label>
       <div className="explorer-section-label">
         <span>EXPLORER</span>
         <span>{files.filter((file) => !file.isDirectory).length} files</span>
@@ -512,68 +511,117 @@ function FileExplorer({
 
 function BoardOverview({
   boards,
+  files,
   loading,
   error,
+  search,
+  onSearchChange,
   onRefresh,
   onOpen,
   onCreate,
+  onOpenFile,
+  onOpenCanvas,
+  onOpenFiles,
+  onImportFiles,
 }: {
   boards: SavedBoard[]
+  files: ProjectFile[]
   loading: boolean
   error: string
+  search: string
+  onSearchChange: (value: string) => void
   onRefresh: () => void
   onOpen: (id: string) => void
   onCreate: () => void
+  onOpenFile: (path: string) => void
+  onOpenCanvas: () => void
+  onOpenFiles: () => void
+  onImportFiles: (files: FileList) => void
 }) {
+  const importRef = useRef<HTMLInputElement>(null)
+  const query = search.trim().toLowerCase()
+  const visibleBoards = query ? boards.filter((board) => board.name.toLowerCase().includes(query)) : boards
+  const recentFiles = [...files].filter((file) => !file.isDirectory).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+  const visibleFiles = query ? recentFiles.filter((file) => file.name.toLowerCase().includes(query) || file.path.toLowerCase().includes(query)) : recentFiles
+
+  function handleImport(event: ChangeEvent<HTMLInputElement>) {
+    if (event.target.files?.length) onImportFiles(event.target.files)
+    event.target.value = ''
+  }
+
   return (
-    <section className="overview-view">
-      <div className="overview-heading">
-        <div>
-          <p className="eyebrow">PROJECT WORKSPACE</p>
-          <h1>Boards</h1>
-          <p className="overview-description">A shared space for sketches, planning, and visual thinking.</p>
-        </div>
-        <button className="workspace-primary-button" type="button" onClick={onCreate}>＋ New board</button>
-      </div>
-      <div className="board-section-heading">
-        <div>
-          <h2>Your boards</h2>
-          <span>{boards.length} {boards.length === 1 ? 'board' : 'boards'} in this workspace</span>
-        </div>
-        <button className="workspace-quiet-button" type="button" onClick={onRefresh}>Refresh</button>
-      </div>
-      {loading && <p className="workspace-message">Loading boards…</p>}
-      {!loading && error && <p className="workspace-message workspace-error" role="alert">{error}</p>}
-      {!loading && !error && boards.length === 0 && (
-        <div className="overview-empty">
-          <div className="empty-board-symbol" aria-hidden="true">▧</div>
-          <h3>Start with a blank board</h3>
-          <p>Create a board for a scene, a flow, a moodboard, or whatever your project needs.</p>
-          <button className="workspace-primary-button" type="button" onClick={onCreate}>Create your first board</button>
-        </div>
-      )}
-      {!loading && !error && boards.length > 0 && (
-        <div className="workspace-board-grid">
-          {boards.map((board) => (
-            <button className="workspace-board-card" key={board.id} type="button" onClick={() => onOpen(board.id)}>
-              <span className="board-preview" aria-hidden="true">
-                <span className="preview-card preview-card-a" />
-                <span className="preview-card preview-card-b" />
-                <span className="preview-stroke preview-stroke-a" />
-                <span className="preview-stroke preview-stroke-b" />
-                <span className="preview-dot" />
-              </span>
-              <span className="workspace-board-card-footer">
-                <span>
-                  <strong>{board.name}</strong>
-                  <small>Edited {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(board.updatedAt))}</small>
-                </span>
-                <span className="board-open-icon" aria-hidden="true">↗</span>
-              </span>
+    <section className="dashboard-page">
+      <aside className="dashboard-sidebar" aria-label="Workspace overview">
+        <section className="dashboard-sidebar-section">
+          <p className="dashboard-section-label">WORKSPACE</p>
+          <div className="dashboard-stat-grid">
+            <div className="dashboard-stat-card"><strong>{boards.length}</strong><span>Active boards</span></div>
+            <div className="dashboard-stat-card"><strong>{recentFiles.length}</strong><span>Project files</span></div>
+          </div>
+        </section>
+        <section className="dashboard-sidebar-section">
+          <p className="dashboard-section-label">COLLECTIONS</p>
+          <button className="dashboard-collection is-active" type="button" onClick={onRefresh}>
+            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>All boards</span><small>{boards.length}</small>
+          </button>
+        </section>
+        <section className="dashboard-sidebar-section dashboard-recent-files">
+          <div className="dashboard-sidebar-heading"><p className="dashboard-section-label">RECENT FILES</p><button type="button" onClick={onOpenFiles}>Open editor</button></div>
+          {recentFiles.length === 0 ? <p className="dashboard-muted">Project files will appear here.</p> : recentFiles.slice(0, 6).map((file) => (
+            <button className="dashboard-recent-file" key={file.path} type="button" onClick={() => onOpenFile(file.path)} title={file.path}>
+              <span className="material-symbols-outlined" aria-hidden="true">{fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'}</span>
+              <span>{file.name}</span><small>{fileExtension(file.path).toUpperCase() || 'FILE'}</small>
             </button>
           ))}
-        </div>
-      )}
+        </section>
+        <div className="dashboard-sidebar-user"><span className="dashboard-user-avatar">V</span><span><strong>Private workspace</strong><small>Self-hosted</small></span></div>
+      </aside>
+      <div className="dashboard-main">
+        <header className="dashboard-page-heading">
+          <div><p className="eyebrow">WORKSPACE BOARDS</p><h1>Workspace boards</h1><p className="overview-description">Jump back into a collaborative canvas or open a linked project file.</p></div>
+          <div className="dashboard-heading-actions">
+            <button className="workspace-quiet-button" type="button" onClick={() => importRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload_file</span>Import file</button>
+            <button className="workspace-primary-button" type="button" onClick={onCreate}><span className="material-symbols-outlined" aria-hidden="true">add</span>New board</button>
+            <input ref={importRef} type="file" multiple hidden onChange={handleImport} />
+          </div>
+        </header>
+        {loading && <p className="workspace-message">Loading boards…</p>}
+        {!loading && error && <p className="workspace-message workspace-error" role="alert">{error}</p>}
+        {!loading && !error && (
+          <div className="dashboard-board-grid">
+            {visibleBoards.map((board) => (
+              <button className="dashboard-board-card" key={board.id} type="button" onClick={() => onOpen(board.id)}>
+                <span className="dashboard-board-preview" aria-hidden="true"><span className="dashboard-preview-frame" /><span className="dashboard-preview-note" /><span className="dashboard-preview-stroke" /></span>
+                <span className="dashboard-board-details">
+                  <span className="dashboard-board-title">{board.name}</span>
+                  <span className="dashboard-board-meta">Edited {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(board.updatedAt))}</span>
+                  <span className="dashboard-board-open">Open board <span aria-hidden="true">→</span></span>
+                </span>
+              </button>
+            ))}
+            <button className="dashboard-create-card" type="button" onClick={onCreate}>
+              <span className="dashboard-create-icon material-symbols-outlined" aria-hidden="true">add</span><strong>Create a blank board</strong><span>Start with a dotted paper canvas.</span>
+            </button>
+            {visibleBoards.length === 0 && visibleFiles.length === 0 && <div className="dashboard-empty"><h2>No matches</h2><p>Try another search, or create a new board.</p><button className="workspace-quiet-button" type="button" onClick={() => onSearchChange('')}>Clear search</button></div>}
+          </div>
+        )}
+        {visibleFiles.length > 0 && (
+          <section className="dashboard-file-section">
+            <div className="dashboard-section-heading"><h2>Recent project files</h2><button className="workspace-quiet-button" type="button" onClick={onOpenFiles}>Open file editor</button></div>
+            <div className="dashboard-file-list">{visibleFiles.slice(0, 4).map((file) => (
+              <button className="dashboard-file-row" type="button" key={file.path} onClick={() => onOpenFile(file.path)}>
+                <span className="material-symbols-outlined" aria-hidden="true">{fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'}</span>
+                <strong>{file.name}</strong><small>{file.path}</small><span>Open →</span>
+              </button>
+            ))}</div>
+          </section>
+        )}
+      </div>
+      <nav className="mobile-dashboard-nav" aria-label="Workspace views">
+        <button className="is-active" type="button" aria-current="page"><span className="material-symbols-outlined" aria-hidden="true">dashboard</span>Boards</button>
+        <button type="button" onClick={onOpenCanvas}><span className="material-symbols-outlined" aria-hidden="true">draw</span>Canvas</button>
+        <button type="button" onClick={onOpenFiles}><span className="material-symbols-outlined" aria-hidden="true">code</span>Files</button>
+      </nav>
     </section>
   )
 }
