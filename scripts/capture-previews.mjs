@@ -67,7 +67,7 @@ async function openBoardAt(page, roomId, width, height) {
   await page.setViewportSize({ width, height })
   await page.goto(baseUrl + '/?room=' + encodeURIComponent(roomId), { waitUntil: 'domcontentloaded' })
   await page.locator('.studio-canvas-header').waitFor({ state: 'visible', timeout: 30000 })
-  await page.locator('.tlui-toolbar').waitFor({ state: 'visible', timeout: 30000 })
+  await page.locator('.tlui-main-toolbar__tools').waitFor({ state: 'visible', timeout: 30000 })
 }
 
 async function assertCanvasLayout(page, label) {
@@ -105,7 +105,7 @@ async function assertNoOverlap(page, firstSelector, secondSelector, label) {
 }
 
 async function getNativeToolButtons(page) {
-  return page.locator('.tlui-toolbar button').evaluateAll((buttons) => buttons.map((button, index) => ({
+  return page.locator('.tlui-main-toolbar__tools button').evaluateAll((buttons) => buttons.map((button, index) => ({
     index,
     label: button.getAttribute('aria-label') || '',
     title: button.getAttribute('title') || '',
@@ -118,7 +118,7 @@ async function clickNativeTool(page, labelPattern) {
   const buttons = await getNativeToolButtons(page)
   const index = buttons.findIndex((button) => labelPattern.test([button.label, button.title, button.text].join(' ')))
   assert.ok(index >= 0, 'Expected a native tldraw tool matching ' + labelPattern + '; found: ' + JSON.stringify(buttons))
-  await page.locator('.tlui-toolbar button').nth(index).click()
+  await page.locator('.tlui-main-toolbar__tools button').nth(index).click()
 }
 
 try {
@@ -209,9 +209,9 @@ try {
   const roomId = new URL(page.url()).searchParams.get('room')
   assert.ok(roomId, 'The New board action should navigate to a board')
   await page.locator('.studio-canvas-header').waitFor({ state: 'visible', timeout: 30000 })
-  await page.locator('.tlui-toolbar').waitFor({ state: 'visible', timeout: 30000 })
+  await page.locator('.tlui-main-toolbar__tools').waitFor({ state: 'visible', timeout: 30000 })
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Desktop zoom controls and preview notice')
-  assert.ok(await page.locator('.tlui-toolbar button').count() >= 6, 'Native tldraw toolbar should expose its primary tools')
+  assert.ok(await page.locator('.tlui-main-toolbar__tools button').count() >= 6, 'Native tldraw toolbar should expose its primary tools')
   await capture(page, '06-canvas-desktop-1600x900.png')
   await clickNativeTool(page, /draw/i)
   await page.locator('.tlui-style-panel').waitFor({ state: 'visible', timeout: 10000 })
@@ -258,7 +258,7 @@ try {
 
   await openBoardAt(page, roomId, 390, 884)
   await capture(page, '11-canvas-mobile-portrait-390x884.png')
-  const nativeToolbar = page.locator('.tlui-toolbar')
+  const nativeToolbar = page.locator('.tlui-main-toolbar__tools')
   const nativeButtons = await getNativeToolButtons(page)
   assert.ok(nativeButtons.length >= 6, 'Mobile tldraw toolbar should expose multiple tools')
   console.log('Native mobile tldraw toolbar:', JSON.stringify(nativeButtons))
