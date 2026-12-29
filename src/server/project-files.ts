@@ -28,12 +28,15 @@ const MIME_TYPES: Record<string, string> = {
   '.css': 'text/css; charset=utf-8',
   '.csv': 'text/csv; charset=utf-8',
   '.gif': 'image/gif',
+  '.htm': 'text/html; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.jpeg': 'image/jpeg',
   '.jpg': 'image/jpeg',
   '.js': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.markdown': 'text/markdown; charset=utf-8',
   '.md': 'text/markdown; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.mp4': 'video/mp4',
   '.pdf': 'application/pdf',
   '.png': 'image/png',
@@ -186,6 +189,65 @@ export const projectFileRoutes: FastifyPluginAsync<ProjectFileOptions> = async (
         return reply.code(500).send({ error: 'Unable to download this file.' })
       }
     }
+  )
+
+  // Inline preview for embedding/browsing project files (never executes server-side).
+  // Primary form is the wildcard path so a page's relative assets resolve next to it:
+  //   GET /api/files/preview/site/index.html  ->  assets at /api/files/preview/site/app.js
+  // The ?path= form is kept as an alias for parity with the other file routes.
+  const handlePreview = async (request: FastifyRequest, reply: FastifyReply, rawPath: unknown) => {
+    const relativePath = normalizeProjectPath(rawPath)
+    if (!relativePath) return reply.code(400).send({ error: 'A valid file path is required.' })
+    const destination = resolveProjectPath(filesRoot, relativePath)
+    if (!destination) return reply.code(400).send({ error: 'Invalid file path.' })
+
+    try {
+      const info = await stat(destination)
+      if (!info.isFile()) return reply.code(400).send({ error: 'That path is not a file.' })
+      if (info.size > MAX_FILE_BYTES) {
+        return reply.code(413).send({ error: 'Files are limited to 10 MB.' })
+      }
+      const content = await readFile(destination)
+      const fileName = relativePath.split('/').at(-1) ?? 'file'
+      const contentType = MIME_TYPES[extname(fileName).toLowerCase()] ?? 'application/octet-stream'
+
+      // 'self' alone does not match a sandboxed (opaque-origin) iframe document in
+      // browsers, so also allowlist this origin as an explicit host-source. That lets
+      // the preview load its own relative assets while default-src 'none' +
+      // connect-src 'none' keep it from reaching other origins or /api (and the
+      // opaque origin + strict HttpOnly cookie keep any attempt credential-less).
+      const host = request.headers.host
+      const selfHosts = host && /^[a-zA-Z0-9.\-:\[\]]+$/.test(host) ? ` http://${host} https://${host}` : ''
+      const csp =
+        contentType === 'image/svg+xml'
+          ? "default-src 'none'; style-src 'unsafe-inline'; sandbox"
+          : `default-src 'none'; script-src 'self'${selfHosts}; style-src 'self'${selfHosts} 'unsafe-inline'; img-src 'self'${selfHosts} data:; font-src 'self'${selfHosts} data:; media-src 'self'${selfHosts} data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`
+
+      return reply
+        .header('Content-Type', contentType)
+        .header('Cache-Control', 'private, no-store')
+        .header('X-Content-Type-Options', 'nosniff')
+        .header('Content-Security-Policy', csp)
+        .send(content)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+        return reply.code(404).send({ error: 'File not found.' })
+      }
+      request.log.error(error)
+      return reply.code(500).send({ error: 'Unable to preview this file.' })
+    }
+  }
+
+  app.get<{ Params: { '*': string } }>(
+    '/api/files/preview/*',
+    { preHandler: requireAuth },
+    async (request, reply) => handlePreview(request, reply, request.params['*'])
+  )
+
+  app.get<{ Querystring: { path?: string } }>(
+    '/api/files/preview',
+    { preHandler: requireAuth },
+    async (request, reply) => handlePreview(request, reply, request.query.path)
   )
 
   app.put<{ Querystring: { path?: string } }>(

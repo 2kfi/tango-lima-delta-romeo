@@ -7,6 +7,7 @@ import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
+import { OPEN_PROJECT_FILE_EVENT } from '../plugins/cells'
 import { getPluginProps, mountPlugins } from '../plugins/registry'
 import { isTldrawDevelopmentContext } from './license-mode'
 
@@ -134,6 +135,8 @@ function fileExtension(path: string): string {
 function isTextFile(path: string): boolean {
   return /\.(md|markdown|txt|text|js|jsx|mjs|cjs|ts|tsx|py|rs|go|java|c|cc|cpp|h|hpp|cs|php|rb|sh|bash|zsh|json|jsonc|yaml|yml|toml|xml|html|css|scss|sass|less|sql|graphql|gql|vue|svelte|swift|kt|kts|dart|lua|r|pl|ex|exs|hs|elm|clj|cljs|scala|gradle|makefile|dockerfile|gitignore|env|ini|conf|log)$/i.test(path)
 }
+
+const MEDIA_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov']
 
 function formatFileSize(bytes: number): string {
   if (bytes < 1024) return bytes + ' B'
@@ -885,6 +888,19 @@ function BoardEditor({
     editorRef.current?.setCurrentTool(tool)
   }, [])
 
+  // Project-file cells dispatch OPEN_PROJECT_FILE_EVENT (see plugins/cells.tsx);
+  // route it to the same onOpenFile the file explorer uses. Note: while a board
+  // room is open this only records the selection (pre-existing behaviour; the
+  // board view takes precedence over the file editor in WorkspaceApp's render).
+  useEffect(() => {
+    const handler = (event: Event) => {
+      const path = (event as CustomEvent<string>).detail
+      if (typeof path === 'string' && path) onOpenFile(path)
+    }
+    window.addEventListener(OPEN_PROJECT_FILE_EVENT, handler)
+    return () => window.removeEventListener(OPEN_PROJECT_FILE_EVENT, handler)
+  }, [onOpenFile])
+
   useEffect(() => {
     if (!timerRunning) return
     const interval = window.setInterval(() => setTimerRemaining((current) => Math.max(0, current - 1)), 1000)
@@ -994,6 +1010,45 @@ function BoardEditor({
 
   const formattedTimer = String(Math.floor(timerRemaining / 60)).padStart(2, '0') + ':' + String(timerRemaining % 60).padStart(2, '0')
 
+  const insertProjectFile = useCallback(async (editor: Editor, path: string, point: { x: number; y: number }) => {
+    const fileName = path.split('/').at(-1) ?? 'project-file'
+    const extension = fileExtension(path)
+    if (MEDIA_EXTENSIONS.includes(extension)) {
+      const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
+      if (!response.ok) throw new Error('Unable to load the project file.')
+      const blob = await response.blob()
+      const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
+      await editor.putExternalContent({ type: 'files', files: [file], point })
+      return
+    }
+    const createCell = (type: 'vellum-markdown-cell' | 'vellum-code-cell' | 'vellum-web-cell' | 'vellum-file-cell', w: number, h: number, content: string) => {
+      const id = createShapeId()
+      editor.createShape({
+        id,
+        type,
+        x: point.x - w / 2,
+        y: point.y - h / 2,
+        props: { w, h, filePath: path, content, title: fileName },
+      })
+      editor.select(id)
+    }
+    if (extension === 'html' || extension === 'htm') {
+      createCell('vellum-web-cell', 520, 360, '')
+    } else if (extension === 'md' || extension === 'markdown') {
+      const response = await fetch('/api/files/content?path=' + encodeURIComponent(path))
+      if (!response.ok) throw new Error('Unable to load the project file.')
+      const { content } = await response.json() as { content: string }
+      createCell('vellum-markdown-cell', 360, 260, content)
+    } else if (isTextFile(path)) {
+      const response = await fetch('/api/files/content?path=' + encodeURIComponent(path))
+      if (!response.ok) throw new Error('Unable to load the project file.')
+      const { content } = await response.json() as { content: string }
+      createCell('vellum-code-cell', 420, 280, content)
+    } else {
+      createCell('vellum-file-cell', 260, 96, '')
+    }
+  }, [])
+
   const handleCanvasDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
     const localFiles = Array.from(event.dataTransfer.files)
     const path = event.dataTransfer.getData(FILE_DRAG_TYPE)
@@ -1020,25 +1075,13 @@ function BoardEditor({
     const dropPoint = editor.screenToPage({ x: event.clientX, y: event.clientY })
     void (async () => {
       try {
-        const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
-        if (!response.ok) throw new Error('Unable to load the project file.')
-        const blob = await response.blob()
-        const fileName = path.split('/').at(-1) ?? 'project-file'
-        const extension = fileExtension(path)
-        if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov'].includes(extension)) {
-          const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
-          await editor.putExternalContent({ type: 'files', files: [file], point: dropPoint })
-        } else if (isTextFile(path)) {
-          await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + await blob.text(), point: dropPoint })
-        } else {
-          await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point: dropPoint })
-        }
+        await insertProjectFile(editor, path, dropPoint)
         setDropError('')
       } catch (cause) {
         setDropError(cause instanceof Error ? cause.message : 'Unable to add this file to the board.')
       }
     })()
-  }, [])
+  }, [insertProjectFile])
 
   const addProjectFileToCanvas = useCallback(async (path: string) => {
     const editor = editorRef.current
@@ -1052,24 +1095,12 @@ function BoardEditor({
       : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
     const point = editor.screenToPage(screenPoint)
     try {
-      const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
-      if (!response.ok) throw new Error('Unable to load the project file.')
-      const blob = await response.blob()
-      const fileName = path.split('/').at(-1) ?? 'project-file'
-      const extension = fileExtension(path)
-      if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov'].includes(extension)) {
-        const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
-        await editor.putExternalContent({ type: 'files', files: [file], point })
-      } else if (isTextFile(path)) {
-        await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + await blob.text(), point })
-      } else {
-        await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point })
-      }
+      await insertProjectFile(editor, path, point)
       setDropError('')
     } catch (cause) {
       setDropError(cause instanceof Error ? cause.message : 'Unable to add this file to the board.')
     }
-  }, [])
+  }, [insertProjectFile])
 
   useEffect(() => {
     onInsertFileReady((path) => { void addProjectFileToCanvas(path) })
