@@ -279,6 +279,10 @@ try {
 
   await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.setViewportSize({ width: 390, height: 884 })
+  await delay(200)
+  const longMarkdownLine = page.locator('.file-editor-body .cm-line').filter({ hasText: 'This document is generated' })
+  const wrappedLineHeight = await longMarkdownLine.evaluate((element) => element.getBoundingClientRect().height)
+  assert.ok(wrappedLineHeight >= 30, 'Mobile CodeMirror should wrap long Markdown lines instead of clipping them (line height=' + wrappedLineHeight + ')')
   await capture(page, '17-file-editor-mobile-390x884.png')
   await page.getByRole('button', { name: 'Preview' }).click()
   await capture(page, '18-file-editor-mobile-preview-390x884.png')
