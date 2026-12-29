@@ -101,39 +101,6 @@ function CanvasBackground() {
   )
 }
 
-function CanvasBackgroundPicker({
-  mode,
-  onChange,
-}: {
-  mode: CanvasBackgroundMode
-  onChange: (mode: CanvasBackgroundMode) => void
-}) {
-  const options: Array<{ value: CanvasBackgroundMode; label: string }> = [
-    { value: 'plain', label: 'Plain whiteboard' },
-    { value: 'dots', label: 'Dots' },
-    { value: 'grid', label: 'Grid' },
-  ]
-
-  return (
-    <div className="canvas-background-control" role="group" aria-label="Canvas background">
-      <span className="canvas-background-label">Background</span>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          className="canvas-background-option"
-          type="button"
-          aria-label={option.label}
-          aria-pressed={mode === option.value}
-          title={option.label}
-          onClick={() => onChange(option.value)}
-        >
-          <span className={'canvas-background-preview preview-' + option.value} aria-hidden="true" />
-        </button>
-      ))}
-    </div>
-  )
-}
-
 const FILE_DRAG_TYPE = 'application/x-tldr-project-file'
 
 function getRoomId(): string | null {
@@ -1350,6 +1317,7 @@ function BoardEditor({
       )}
 
       <div className="canvas-quick-actions">
+        <button type="button" onClick={addSectionFrame}>Section</button>
         <button type="button" onClick={() => setTemplatesOpen((value) => !value)}>Templates</button>
         <button type="button" onClick={() => setTimerOpen((value) => !value)}>Timer {timerRunning ? formattedTimer : ''}</button>
       </div>
