@@ -92,7 +92,7 @@ function CanvasBackground() {
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
-        backgroundColor: 'var(--tl-color-background, #FAF9F6)',
+        backgroundColor: '#FAF9F6',
         backgroundImage,
         backgroundSize,
         backgroundPosition,
