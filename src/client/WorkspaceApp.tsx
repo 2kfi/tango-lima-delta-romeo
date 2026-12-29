@@ -54,7 +54,7 @@ function CanvasBackground() {
   const offsetX = camera.x * camera.z
   const offsetY = camera.y * camera.z
   const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : 'rgba(66, 72, 67, 0.2)'
-  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : '#E3E2DF'
+  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : 'var(--vellum-grid-line)'
   const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(194, 200, 193, 0.72)'
 
   const backgroundImage = mode === 'dots'
@@ -164,10 +164,10 @@ function VellumMark({ large = false }: { large?: boolean }) {
   return (
     <span className={'vellum-mark' + (large ? ' is-large' : '')} aria-hidden="true">
       <svg viewBox="0 0 32 32" focusable="false">
-        <path d="M7 4.5h12l6 6v17H7z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="M19 4.5v6h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-        <path d="m10.5 22.5 9.2-9.2 3.1 3.1-9.2 9.2-4.1 1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
-        <circle cx="20.6" cy="10.1" r="2.1" fill="#D95D39" />
+        <path d="M7 4.5h12l6 6v17H7z" fill="currentColor" strokeLinejoin="round" />
+        <path d="M19 4.5v6h6" fill="#143D2B" opacity="0.22" strokeLinejoin="round" />
+        <path d="m10.8 23.2 8.4-8.4 2.6 2.6-8.4 8.4-3.6.9z" fill="#D95D39" strokeLinejoin="round" />
+        <circle cx="19.4" cy="21.9" r="1.15" fill="#143D2B" />
       </svg>
     </span>
   )
@@ -193,6 +193,7 @@ function AuthScreen({
   const [password, setPassword] = useState('')
   const [setupToken, setSetupToken] = useState('')
   const [busy, setBusy] = useState(false)
+  const [showPassword, setShowPassword] = useState(false)
   const [error, setError] = useState('')
 
   useEffect(() => {
@@ -267,14 +268,19 @@ function AuthScreen({
             </>
           )}
           <label htmlFor="auth-username">{isSetup || isRegister ? 'Username' : 'Workspace username'}</label>
-          <input id="auth-username" autoComplete="username" minLength={3} maxLength={32} pattern="[a-zA-Z0-9_.-]{3,32}" required value={username} onChange={(event) => setUsername(event.target.value)} />
+          <input id="auth-username" autoComplete="username" placeholder="Username" minLength={3} maxLength={32} pattern="[a-zA-Z0-9_.-]{3,32}" required value={username} onChange={(event) => setUsername(event.target.value)} />
           <label htmlFor="auth-password">Password</label>
-          <input id="auth-password" type="password" autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'} minLength={isSetup || isRegister ? 12 : 1} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
+          <div className="password-field">
+            <input id="auth-password" type={showPassword ? 'text' : 'password'} placeholder="Enter your password" autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'} minLength={isSetup || isRegister ? 12 : 1} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
+            <button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>
+              <span className="material-symbols-outlined" aria-hidden="true">{showPassword ? 'visibility_off' : 'visibility'}</span>
+            </button>
+          </div>
           {(isSetup || isRegister) && <p className="field-hint">Use 12–128 characters. Usernames may contain letters, numbers, dots, underscores, and hyphens.</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="workspace-primary-button auth-submit" type="submit" disabled={busy || (isSetup && status.setupTokenConfigured === false)}>
             {busy ? 'Please wait…' : isSetup ? 'Create administrator' : isRegister ? 'Create account' : 'Sign in to workspace'}
-            {!busy && !isSetup && !isRegister && <span aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>}
+            {!busy && <span aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>}
           </button>
         </form>
         {!status.setupRequired && status.registrationEnabled && (
@@ -410,7 +416,8 @@ function FileExplorer({
               title={file.path}
             >
               <span className={'file-glyph ' + (file.isDirectory ? 'folder-glyph' : 'document-glyph')} aria-hidden="true">
-                {file.isDirectory ? (isExpanded ? '▾' : '▸') : fileExtension(file.path) === 'md' ? 'M' : '·'}
+                {file.isDirectory && <span className="material-symbols-outlined file-chevron">{isExpanded ? 'expand_more' : 'chevron_right'}</span>}
+                <span className="material-symbols-outlined">{file.isDirectory ? (isExpanded ? 'folder_open' : 'folder') : fileExtension(file.path) === 'md' ? 'description' : 'insert_drive_file'}</span>
               </span>
               <span className="explorer-entry-name">{file.name}</span>
             </button>
@@ -422,7 +429,7 @@ function FileExplorer({
                 title="Add to board"
                 onClick={(event) => { event.stopPropagation(); onAddToBoard(file.path) }}
               >
-                ＋
+                <span className="material-symbols-outlined" aria-hidden="true">add</span>
               </button>
             )}
             <button
@@ -432,7 +439,7 @@ function FileExplorer({
               title={'Delete ' + file.name}
               onClick={() => onDelete(file.path)}
             >
-              ×
+              <span className="material-symbols-outlined" aria-hidden="true">delete</span>
             </button>
           </div>
           {file.isDirectory && isExpanded && renderLevel(file.path, depth + 1)}
@@ -451,9 +458,9 @@ function FileExplorer({
           <h2 id="project-files-heading">Files</h2>
         </div>
         <div className="explorer-tools">
-          <button type="button" title="New file" aria-label="New file" onClick={onCreateFile}>＋</button>
-          <button type="button" title="New folder" aria-label="New folder" onClick={onCreateFolder}>▱</button>
-          <button type="button" title="Upload files" aria-label="Upload files" onClick={() => inputRef.current?.click()}>↑</button>
+          <button type="button" title="New file" aria-label="New file" onClick={onCreateFile}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
+          <button type="button" title="New folder" aria-label="New folder" onClick={onCreateFolder}><span className="material-symbols-outlined" aria-hidden="true">create_new_folder</span></button>
+          <button type="button" title="Upload files" aria-label="Upload files" onClick={() => inputRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload</span></button>
           <input ref={inputRef} type="file" multiple hidden onChange={handleUploadChange} />
         </div>
       </div>
@@ -530,7 +537,7 @@ function BoardOverview({
         </section>
         <section className="dashboard-sidebar-section">
           <p className="dashboard-section-label">COLLECTIONS</p>
-          <button className="dashboard-collection is-active" type="button" onClick={onRefresh}>
+          <button className="dashboard-collection is-active" type="button" aria-pressed="true" onClick={onRefresh}>
             <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>All boards</span><small>{boards.length}</small>
           </button>
         </section>
@@ -564,12 +571,12 @@ function BoardOverview({
                 <span className="dashboard-board-details">
                   <span className="dashboard-board-title">{board.name}</span>
                   <span className="dashboard-board-meta">Edited {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(board.updatedAt))}</span>
-                  <span className="dashboard-board-open">Open board <span aria-hidden="true">→</span></span>
+                  <span className="dashboard-board-open">Open board <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
                 </span>
               </button>
             ))}
             <button className="dashboard-create-card" type="button" onClick={onCreate}>
-              <span className="dashboard-create-icon material-symbols-outlined" aria-hidden="true">add</span><strong>Create a blank board</strong><span>Start with a dotted paper canvas.</span>
+              <span className="dashboard-create-icon material-symbols-outlined" aria-hidden="true">add</span><strong>Create a blank board</strong><span>Start blank, or import Markdown and other files above.</span>
             </button>
             {visibleBoards.length === 0 && visibleFiles.length === 0 && <div className="dashboard-empty"><h2>No matches</h2><p>Try another search, or create a new board.</p><button className="workspace-quiet-button" type="button" onClick={() => onSearchChange('')}>Clear search</button></div>}
           </div>
@@ -580,7 +587,7 @@ function BoardOverview({
             <div className="dashboard-file-list">{visibleFiles.slice(0, 4).map((file) => (
               <button className="dashboard-file-row" type="button" key={file.path} onClick={() => onOpenFile(file.path)}>
                 <span className="material-symbols-outlined" aria-hidden="true">{fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'}</span>
-                <strong>{file.name}</strong><small>{file.path}</small><span>Open →</span>
+                <strong>{file.name}</strong><small>{file.path}</small><span>Open <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
               </button>
             ))}</div>
           </section>
@@ -690,7 +697,7 @@ function FileEditor({
     <section className="file-workspace">
       <header className="file-workspace-header">
         <div className="file-title-group">
-          <span className="file-title-icon" aria-hidden="true">{isMarkdown ? 'M' : '·'}</span>
+          <span className="file-title-icon" aria-hidden="true"><span className="material-symbols-outlined">{isMarkdown ? 'description' : 'insert_drive_file'}</span></span>
           <div>
             <h1>{path.split('/').at(-1)}</h1>
             <p>{path} · {languageDescription?.name ?? 'Plain text'}{isDirty ? ' · Unsaved changes' : ' · Saved'}</p>
@@ -743,7 +750,7 @@ function FileEditor({
             )}
       </div>
       <footer className="file-editor-footer">
-        <span>{languageDescription?.name ?? 'Plain text'}</span>
+        <span className="save-state-chip"><span className="material-symbols-outlined" aria-hidden="true">{saving ? 'hourglass_top' : isDirty ? 'edit' : 'check'}</span>{saving ? 'Saving…' : isDirty ? 'Unsaved changes' : 'Saved'}</span>
         <span>{content.split('\n').length} lines · {formatFileSize(new Blob([content]).size)}</span>
         <span>Ctrl/⌘ S to save</span>
       </footer>
@@ -792,6 +799,25 @@ function StudioZoomControls() {
       <button type="button" aria-label="Fit board to view" onClick={() => editor.zoomToFit({ animation: { duration: 220 } })}><span className="material-symbols-outlined" aria-hidden="true">fit_screen</span></button>
     </div>
   )
+}
+
+function usePopoverDismissal(refs: Array<{ current: HTMLElement | null }>, open: boolean, onClose: () => void) {
+  useEffect(() => {
+    if (!open) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') onClose()
+    }
+    function handlePointerDown(event: PointerEvent) {
+      const target = event.target as Node | null
+      if (target && refs.every((ref) => !ref.current?.contains(target))) onClose()
+    }
+    document.addEventListener('keydown', handleKeyDown)
+    document.addEventListener('pointerdown', handlePointerDown)
+    return () => {
+      document.removeEventListener('keydown', handleKeyDown)
+      document.removeEventListener('pointerdown', handlePointerDown)
+    }
+  }, [open, onClose, refs])
 }
 
 function BoardEditor({
@@ -853,6 +879,19 @@ function BoardEditor({
   const [backgroundMode, setBackgroundMode] = useState<CanvasBackgroundMode>(() => readCanvasBackground(roomId))
   const [filesPanelOpen, setFilesPanelOpen] = useState(() => window.innerWidth >= 1500 && window.innerWidth / Math.max(window.innerHeight, 1) > 1.72)
   const [boardMenuOpen, setBoardMenuOpen] = useState(false)
+  const boardMenuRef = useRef<HTMLDivElement>(null)
+  const quickActionsRef = useRef<HTMLDivElement>(null)
+  const templatesMenuRef = useRef<HTMLDivElement>(null)
+  const timerMenuRef = useRef<HTMLElement>(null)
+  const closePopovers = useCallback(() => {
+    setBoardMenuOpen(false)
+    setTemplatesOpen(false)
+    setTimerOpen(false)
+  }, [])
+  const popoverRefs = useMemo(() => [boardMenuRef, quickActionsRef, templatesMenuRef, timerMenuRef], [])
+  usePopoverDismissal(popoverRefs, boardMenuOpen, closePopovers)
+  usePopoverDismissal(popoverRefs, templatesOpen, closePopovers)
+  usePopoverDismissal(popoverRefs, timerOpen, closePopovers)
   const [studioMode, setStudioMode] = useState<'contribute' | 'create' | 'present'>('create')
   const pluginProps = useMemo(() => getPluginProps(), [])
   const editorComponents = useMemo(
@@ -1143,8 +1182,8 @@ function BoardEditor({
 
       <header className="studio-canvas-header">
         <div className="studio-header-pill studio-header-left">
-          <div className="studio-board-switcher">
-            <button type="button" className="studio-board-trigger" aria-expanded={boardMenuOpen} onClick={() => setBoardMenuOpen((value) => !value)}>
+          <div className="studio-board-switcher" ref={boardMenuRef}>
+            <button type="button" className="studio-board-trigger" aria-expanded={boardMenuOpen} aria-haspopup="true" onClick={() => { setTemplatesOpen(false); setTimerOpen(false); setBoardMenuOpen((value) => !value) }}>
               <VellumMark /><span>{boardTitle}</span>
               <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
             </button>
@@ -1229,13 +1268,13 @@ function BoardEditor({
       )}
 
 
-      <div className="canvas-quick-actions">
-        <button type="button" onClick={addSectionFrame}>Section</button>
-        <button type="button" onClick={() => setTemplatesOpen((value) => !value)}>Templates</button>
-        <button type="button" onClick={() => setTimerOpen((value) => !value)}>Timer {timerRunning ? formattedTimer : ''}</button>
+      <div className="canvas-quick-actions" ref={quickActionsRef}>
+        <button type="button" onClick={addSectionFrame}><span className="material-symbols-outlined" aria-hidden="true">border_outer</span>Section</button>
+        <button type="button" className={templatesOpen ? 'is-active' : ''} aria-expanded={templatesOpen} aria-haspopup="true" onClick={() => { setBoardMenuOpen(false); setTimerOpen(false); setTemplatesOpen((value) => !value) }}><span className="material-symbols-outlined" aria-hidden="true">grid_view</span>Templates</button>
+        <button type="button" className={timerOpen ? 'is-active' : ''} aria-expanded={timerOpen} aria-haspopup="true" onClick={() => { setBoardMenuOpen(false); setTemplatesOpen(false); setTimerOpen((value) => !value) }}><span className="material-symbols-outlined" aria-hidden="true">timer</span>Timer {timerRunning ? formattedTimer : ''}</button>
       </div>
       {templatesOpen && (
-        <div className="studio-templates-menu">
+        <div className="studio-templates-menu" ref={templatesMenuRef}>
           <p className="dashboard-section-label">WORKSHOP STARTERS</p>
           <button type="button" onClick={() => addWorkshopTemplate('brainstorm')}>Brainstorm</button>
           <button type="button" onClick={() => addWorkshopTemplate('retrospective')}>Retrospective</button>
@@ -1243,7 +1282,7 @@ function BoardEditor({
         </div>
       )}
       {timerOpen && (
-        <section className="studio-timer-menu" aria-label="Session timer">
+        <section className="studio-timer-menu" ref={timerMenuRef} aria-label="Session timer">
           <strong>Session timer</strong><output>{formattedTimer}</output>
           <div className="timer-presets">{[5, 10, 15].map((minutes) => <button key={minutes} type="button" aria-pressed={timerMinutes === minutes} className={timerMinutes === minutes ? 'is-selected' : ''} onClick={() => setTimerPreset(minutes)}>{minutes} min</button>)}</div>
           <div className="timer-actions">
@@ -1369,7 +1408,7 @@ function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
           <p className="chat-state">Loading conversation…</p>
         ) : messages.length === 0 ? (
           <div className="chat-empty">
-            <span className="chat-empty-mark" aria-hidden="true">✳</span>
+            <span className="chat-empty-mark" aria-hidden="true"><span className="material-symbols-outlined">auto_awesome</span></span>
             <strong>Start the conversation</strong>
             <p>Share a thought, ask a question, or leave a note for the team.</p>
           </div>
@@ -1406,7 +1445,7 @@ function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
         />
         <div className="chat-composer-footer">
           <span>Enter to send · Shift + Enter for a new line</span>
-          <button type="submit" disabled={!draft.trim() || sending}>{sending ? 'Sending…' : 'Send ↑'}</button>
+          <button type="submit" disabled={!draft.trim() || sending}>{sending ? 'Sending…' : <>Send <span className="material-symbols-outlined" aria-hidden="true">send</span></>}</button>
         </div>
       </form>
     </section>
@@ -1429,7 +1468,7 @@ function WorkspaceDock({
           <p className="eyebrow">CONVERSATION</p>
           <strong>Team chat</strong>
         </div>
-        <button type="button" className="dock-close" aria-label="Close chat" onClick={onClose}>×</button>
+        <button type="button" className="dock-close" aria-label="Close chat" onClick={onClose}><span className="material-symbols-outlined" aria-hidden="true">close</span></button>
       </header>
       <ChatPanel roomId={roomId} username={username} />
     </aside>
@@ -1701,7 +1740,7 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           <div className="sidebar-board-section">
             <div className="sidebar-section-heading">
               <span>BOARDS</span>
-              <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}>＋</button>
+              <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
             </div>
             {boardsLoading && boards.length === 0 ? (
               <p className="sidebar-list-state">Loading boards…</p>
