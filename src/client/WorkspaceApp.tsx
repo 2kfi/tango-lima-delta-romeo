@@ -53,12 +53,12 @@ function CanvasBackground() {
   const spacing = Math.max(2.5, (mode === 'grid' ? 24 : 20) * camera.z)
   const offsetX = camera.x * camera.z
   const offsetY = camera.y * camera.z
-  const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : 'rgba(66, 72, 67, 0.2)'
+  const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : '#C2C8C1'
   const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : 'var(--vellum-grid-line)'
   const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(194, 200, 193, 0.72)'
 
   const backgroundImage = mode === 'dots'
-    ? `radial-gradient(circle, ${dotColor} 1px, transparent 1.2px)`
+    ? `radial-gradient(circle, ${dotColor} 1.3px, transparent 1.3px)`
     : mode === 'grid'
       ? [
           `linear-gradient(to right, ${minorLine} 1px, transparent 1px)`,
@@ -162,14 +162,15 @@ const multiplayerAssets: TLAssetStore = {
 
 function VellumMark({ large = false }: { large?: boolean }) {
   return (
-    <span className={'vellum-mark' + (large ? ' is-large' : '')} aria-hidden="true">
-      <svg viewBox="0 0 32 32" focusable="false">
-        <path d="M7 4.5h12l6 6v17H7z" fill="currentColor" strokeLinejoin="round" />
-        <path d="M19 4.5v6h6" fill="#143D2B" opacity="0.22" strokeLinejoin="round" />
-        <path d="m10.8 23.2 8.4-8.4 2.6 2.6-8.4 8.4-3.6.9z" fill="#D95D39" strokeLinejoin="round" />
-        <circle cx="19.4" cy="21.9" r="1.15" fill="#143D2B" />
-      </svg>
-    </span>
+    <img
+      className={'vellum-mark' + (large ? ' is-large' : '')}
+      src="/vellum-mark.png"
+      alt=""
+      aria-hidden="true"
+      width={large ? 48 : 32}
+      height={large ? 48 : 32}
+      draggable={false}
+    />
   )
 }
 
@@ -578,7 +579,13 @@ function BoardOverview({
             <button className="dashboard-create-card" type="button" onClick={onCreate}>
               <span className="dashboard-create-icon material-symbols-outlined" aria-hidden="true">add</span><strong>Create a blank board</strong><span>Start blank, or import Markdown and other files above.</span>
             </button>
-            {visibleBoards.length === 0 && visibleFiles.length === 0 && <div className="dashboard-empty"><h2>No matches</h2><p>Try another search, or create a new board.</p><button className="workspace-quiet-button" type="button" onClick={() => onSearchChange('')}>Clear search</button></div>}
+            {visibleBoards.length === 0 && visibleFiles.length === 0 && (
+              query ? (
+                <div className="dashboard-empty"><h2>No matches</h2><p>Nothing matched “{search.trim()}”. Try another search, or clear it.</p><button className="workspace-quiet-button" type="button" onClick={() => onSearchChange('')}>Clear search</button></div>
+              ) : boards.length === 0 && recentFiles.length === 0 ? (
+                <div className="dashboard-empty"><h2>Start your workspace</h2><p>Create a board for sketches and notes, or import a project file. Boards and files you add will show up here.</p></div>
+              ) : null
+            )}
           </div>
         )}
         {visibleFiles.length > 0 && (
@@ -1233,6 +1240,11 @@ function BoardEditor({
             <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}><span className="material-symbols-outlined" aria-hidden="true">grain</span></button>
             <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}><span className="material-symbols-outlined" aria-hidden="true">grid_on</span></button>
           </div>
+          <span className="studio-header-separator" />
+          <span className={'studio-sync-indicator is-' + (store.status === 'synced-remote' ? 'saved' : store.status === 'error' ? 'error' : 'syncing')} role="status" aria-live="polite" title={store.status === 'synced-remote' ? 'All changes synced' : store.status === 'error' ? 'Connection lost; changes may not be saved' : 'Syncing changes…'}>
+            <span className="studio-sync-dot" aria-hidden="true" />
+            <span className="studio-sync-text">{store.status === 'synced-remote' ? 'Saved' : store.status === 'error' ? 'Offline' : 'Syncing…'}</span>
+          </span>
         </div>
 
         <nav className="studio-header-pill studio-mode-switch" aria-label="Canvas mode">
@@ -1433,13 +1445,14 @@ function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
           </div>
         ) : messages.map((message) => {
           const mine = message.username === username
+          const created = new Date(message.createdAt)
+          const timeLabel = created.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+          const fullLabel = created.toLocaleString([], { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
           return (
             <article className={'chat-message' + (mine ? ' is-mine' : '')} key={message.id}>
               <div className="chat-message-meta">
                 <strong>{mine ? 'You' : message.username}</strong>
-                <time dateTime={message.createdAt}>
-                  {new Date(message.createdAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}
-                </time>
+                <time dateTime={message.createdAt} title={fullLabel}>{timeLabel}</time>
               </div>
               <p>{message.content}</p>
             </article>
