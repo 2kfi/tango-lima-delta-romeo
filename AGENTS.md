@@ -1,59 +1,82 @@
-# AGENTS.md — TLDR Studio Brand, Design & Motion Guidelines
+# AGENTS.md — Vellum (TLDR) UI, Design & Interaction Guidelines
 
-## Brand Identity & Product Context
-- **Product Name:** **TLDR Studio** (*Tango Lima Delta Romeo*) — a calm, high-craft collaborative whiteboard and project hub for product and design teams.
-- **Brand Mark:** `TL` monogram set in **Doto** dot-matrix inside a deep forest-green (`#1F3626`) rounded badge.
-- **Workspace Metaphor:** Warm stone paper canvas (`#FAF9F6`) with switchable dot (`20px`) and grid (`24px`) backgrounds, paired with floating Mural-inspired control pills, a dark vertical/bottom tool rail (`#30312F`), and a tldraw-inspired contextual `Pen & Style` inspector.
-- **Core Entities:** Active workspace user `arkan`, collaborators `maya` and `sam` (live multiplayer cursors + `Invite people` popover), boards `Board N6zJ2k` and `Board Z91dAy`, project file `whisker_hearth_boutique_catalog.pdf`, pinned comment threads, and collapsible `Team chat`.
-- **Supported Viewports:** Desktop (`16:9` `1600×900`, `16:10` `1440×900`), Tablet (`768×1024` portrait, `1024×768` landscape), and Mobile (`390×884` portrait, `884×390` landscape).
+## Product and repository identity
 
-## Color System & Surface Polarity
-- **Aesthetic Polarity:** Light-mode first on warm stone paper neutrals (`#FAF9F6`), anchored by deep forest green. No glassmorphism, backdrop blur, or decorative gradients.
-- **Primary & Accent Tokens (Light):**
-  - `light-primary`: `#092112` (`on-primary`: `#FFFFFF`) — Primary hover/pressed emphasis.
-  - `light-primary-container`: `#1F3626` (`on-primary-container`: `#CEE9D2`) — Primary CTAs, active mode pill, active tool highlight, and forest ink.
-  - `light-secondary`: `#576158` (`secondary-container`: `#D8E2D7`, `on-secondary-container`: `#29332B`) — Sticky notes, active toggles, and secondary badges.
-  - `light-tertiary-container`: `#47292D` (`on-tertiary-container`: `#FFD9DD`) — Secondary collaborator cursor (`sam`).
-  - `light-error`: `#BA1A1A` (`error-container`: `#FFDAD6`) — Destructive actions and coral ink swatch.
-- **Neutral Surface Ladder (Light):**
-  - `light-surface` / `light-background`: `#FAF9F6` — Main canvas ground.
-  - `light-surface-container-lowest`: `#FFFFFF` — Floating pills, inspectors, modals, and auth cards.
-  - `light-surface-container-low`: `#F5F3F0` — Segmented control wells and input backgrounds.
-  - `light-surface-container`: `#EFEEEB` — Subtle hover fills.
-  - `light-surface-container-highest`: `#E3E2DF` — Grid lines and recessed dividers.
-  - `light-inverse-surface`: `#30312F` (`inverse-on-surface`: `#F2F1ED`) — Dark floating tool rail and expanding tooltip labels.
-- **Text & Border Tokens (Light):**
-  - `light-on-surface`: `#1B1C1A` — Primary text.
-  - `light-on-surface-variant`: `#424843` — Secondary/muted labels (always use instead of `outline` on light surfaces to maintain WCAG AA contrast).
-  - `light-outline-variant`: `#C2C8C1` — Hairline pill/card borders and canvas dots.
-- **Dark Mode Tokens (Reserved for Dark Theme Pass):**
-  - `dark-surface`: `#121412`, `dark-surface-container-lowest`: `#0D0F0D`, `dark-primary`: `#B2CDB7`, `dark-on-surface`: `#E3E2DF`.
+- **User-facing product name:** **Vellum**. The supplied design backup uses Vellum wordmark and paper-and-pen brand mark across the sign-in, dashboard, editor, and canvas screens.
+- **Repository / deployment identity:** **TLDR** (*Tango Lima Delta Romeo*). Keep existing repository name, Docker image, installer directory (`~/TLDR`), server routes, environment variables, and persistent-volume identifiers unless a task explicitly changes them.
+- **Brand mark:** folded sheet with a pen stroke and a small terracotta accent, on a deep botanical-green rounded tile. Wordmark uses **Doto**.
+- **Product feel:** thoughtful, crafted, quiet, paper-first creative workspace. Do not turn it into a generic SaaS dashboard or add decorative gradients/glassmorphism.
 
-## Typography & Canvas Voice
-- **UI Chrome (`Inter`):** Apple-inspired neo-grotesque clarity for navigation pills, buttons, inputs, and team chat (`title-md`, `title-sm`, `body-md`, `body-sm`, `label-lg`, `label-md`, `label-sm`).
-- **Dot-Matrix Identity (`Doto`):** Signature technical display font for frame headers (`01 / WHISKER & HEARTH`), `TL` monogram, `LIVE` / `2 ONLINE` badges, and tabular zoom readouts (`81%`).
-- **Handwritten Canvas (`Shantell Sans`):** Expressive hand-drawn script (Google Fonts match for *Excalifont*) used for canvas sticky notes, sketch callouts, and subtle footer annotations.
+## Design source and screens
 
-## UI Craft, Layout & Anti-Slop Rules
-- **Visual hierarchy first:** Surface the single primary metric, title, or state before secondary metadata.
-- **8-point spacing grid:** Use consistent 8px spacing multiples across sections, cards, and toolbars. Never mix arbitrary gaps (e.g., 32px in one panel and 8px in an adjacent panel).
-- **Constrained type scale:** Limit views to ~4 intentional font sizes rather than scattering ad-hoc sizes, weights, and colors.
-- **Restrained color & depth:** Avoid default/generic purple gradients and loud chrome. Use neutral surfaces with intentional accents, subtle ambient lighting, full-bleed hero media where appropriate, and translucent layered surfaces for overlaid details. The current native identity still prohibits glass, blur and decorative gradients.
-- **No filler or duplicated chrome:** Omit oversized welcome banners and cut redundant KPI rows when the same metric is already prominently visible in the main view.
-- **Action placement & clarity:** Keep primary actions accessible near the top of the view. Use hover labels to clarify context where helpful (e.g., specifying which month/item an action applies to).
-- **Grouping & navigation:** Group related cards together and give distinct categories their own breathing room. Prefer lighter top navigation over heavy sidebars where it simplifies hierarchy and reclaims space.
-- **Data polish:** Include meaningful detail in charts/graphs, visually stack grouped cards when helpful, and use recognizable logos/icons instead of generic placeholders.
+The current UI is implemented from the user-supplied `stitch_ui_redesign_project.zip` backup. Its HTML screen exports and `tldr_workspace_design_system.md` plus `agents.md_ui_craft_motion_guidelines.md` are the visual source of truth for this pass.
 
-## Motion & Micro-Interaction Guidelines
-- **Button press feedback:** Scale buttons down slightly on press and return smoothly on release. Use Rune's native `.press_scale` and a short non-overshooting `.press_motion`.
-- **Sliding tab indicator:** Animate the active tab highlight across tabs with one stable `.matched(...).matched_in_place()` element.
-- **Animated number counters:** Count values smoothly when they change. Use keyed digit transitions and animate the counter's layout width; retain tabular alignment.
-- **Origin-anchored expansion:** Expand cards and panels from their original position so users retain spatial context. Use Rune's `.origin`, anchored overlays and short transitions.
-- **Pointer polish (subtle, desktop):** Use small hover feedback on actionable cards where it improves affordance. Do not add cursor-tracking spotlights or magnetic movement where it competes with artwork or reduces precision.
-- **Icon morphing:** Transition disclosure icons and toggle glyphs between states instead of hard-swapping them.
-- **Expanding icon buttons:** Reveal a readable label on hover or keyboard focus for compact icon-only controls.
-- **Directional slide transitions:** Move forward navigation in from the right and backward navigation in from the left. Keep the scroll viewport stable and animate only the route surface.
-- **Animated sorting & reflow:** Animate existing items into their new positions when sorting or filtering. Keep stable keys so motion can be interrupted and retargeted.
-- **Fluid drag-and-drop:** If a real drag-reorder operation exists, move surrounding items smoothly out of the way while dragging. Do not invent drag controls for a collection that has no reorder interaction.
-- **Interruptible animations:** Ensure transitions reverse cleanly mid-flight when user input changes direction. Prefer proportional tweens or retargetable springs.
-- **Animated undo:** If an operation has a real undo action, animate the removed item out and restore it to its exact previous position. Do not present undo UI for operations that cannot be reversed.
+Target screen set:
+
+- Desktop canvas: 16:9 at 1600×900 and 16:10 at 1440×900.
+- Tablet canvas: portrait 768×1024 and landscape 1024×768.
+- Mobile canvas: portrait 390×884 and landscape 884×390.
+- Desktop sign-in, dashboard, and project file editor; responsive sign-in and dashboard layouts.
+
+The app's UI should follow the Vellum designs, but implementation must remain honest about backend capabilities. Do not render fake online counts, activity feed events, comment threads, OAuth providers, password reset, invitations, or access controls unless real server functionality is added. Existing authentication is username/password (plus first-run setup token); do not replace it with email or social login without implementing the server flow.
+
+## Color tokens
+
+| Token | Value | Use |
+| --- | --- | --- |
+| Primary / botanical | `#143D2B` | Primary actions, wordmark, selected states |
+| Primary hover | `#0B281B` | Hover / pressed state |
+| Terracotta accent | `#D95D39` | Small identity accent and restrained highlights |
+| Vellum / canvas | `#FAF9F6` | Main canvas and paper background |
+| Paper | `#FFFFFF` | Panels, pills, inspectors, cards |
+| Paper low | `#F5F3F0` | Inputs and recessed surfaces |
+| Paper container | `#EFEEEB` | Quiet hover / segmented surface |
+| Secondary ink | `#576158` | Supporting labels and secondary controls |
+| Secondary container | `#D8E2D7` | Selected surfaces and muted emphasis |
+| Outline | `#C2C8C1` | Hairline borders and separators |
+| Inverse / toolbar | `#30312F` | Floating dark tool rail |
+| Inverse text | `#F2F1ED` | Icons and labels on the dark rail |
+
+Keep the interface light-mode first. Avoid glass, backdrop blur, gradients, harsh shadows, and generic purple accents. Maintain WCAG AA contrast for text and icon controls.
+
+## Typography
+
+- **Inter:** navigation, controls, input labels, file/chat content, and body copy.
+- **Doto:** Vellum wordmark, section labels and small tabular/technical readouts.
+- **Shantell Sans:** handwritten canvas notes and selected sketch annotations.
+- **Material Symbols Outlined:** consistent interface icons. Keep labels available for assistive technology and keyboard focus.
+
+Use a compact intentional type scale. The 8px spacing rhythm is the default; a 4px sub-grid is acceptable for dense icon groups.
+
+## Canvas shell and interaction
+
+- Three floating header groups: board switcher / files / undo-redo / background controls; Contribute / Create / Present; signed-in user / Chat / Share.
+- Dark floating **vertical tool rail** at the left on desktop and tablet. On portrait mobile it becomes a compact horizontal bottom rail; mobile landscape keeps the vertical rail.
+- Floating **Pen & Style** panel provides Pen / Marker / Laser, color swatches, stroke pattern, Hand / Mono, size, and cursor visibility.
+- Canvas background modes: plain, 20px dots, and 24px grid; the preference is per board and stored locally.
+- Desktop file browser and Team chat are independent floating side panels. Chat may become a drawer on tablet/mobile. File browser remains reachable on all viewports.
+- Keep the zoom controls reachable without obscuring canvas content.
+- Preserve actual tldraw undo/redo, drawing tools, selection, drop-to-canvas, board persistence, multiplayer sync, and license behavior.
+- Do not introduce drag handles where no reorder action exists. Buttons should provide visible focus and press/hover feedback without reducing precision.
+
+## Dashboard and file editor
+
+- Dashboard: Vellum top navigation, search, a left workspace/collection/recent-file column, board cards, recent project files, and mobile bottom navigation.
+- Use actual board and file records for counts and lists. Do not fabricate activity, collaborator presence, favorites, or online status when the backend does not provide that data.
+- File editor: project-file browser, breadcrumb/path, file mode controls, editor, and save state. Markdown supports Edit / Split / Preview. Keep CodeMirror and file APIs; do not fake successful saves.
+- Mobile layouts should prioritize the file content and use touch-friendly drawers for navigation.
+
+## Authentication and product boundaries
+
+- Preserve existing username/password login and registration behavior, first-run administrator setup, setup token, and post-login cookie verification.
+- Do not display Google/GitHub sign-in, forgotten-password actions, email verification, or recovery links until server endpoints and policies exist.
+- Keep the tldraw license disclosure behavior for local/keyless development and production HTTPS.
+
+## Accessibility, responsiveness and motion
+
+- Test at 320, 390, 560, 699, 768, 884, 961, 1024, 1180, 1440, and 1600 CSS pixels, including portrait/landscape and narrow split-view layouts.
+- Touch targets should be at least 44 CSS pixels on coarse pointers. Hover is supplementary, never the only way to reveal or operate a control.
+- Provide semantic landmarks, labels, `aria-pressed` / `aria-expanded` state, visible keyboard focus, and Escape behavior for drawers/popovers.
+- Respect reduced-motion and increased-contrast settings.
+- Use short, origin-aware, interruptible transitions. Do not add bouncy motion, cursor-tracking spotlights, or magnetic movement around artwork.
+- Animate reflow only for real sorting/filtering/reordering. Preserve stable keys and allow transitions to reverse cleanly.
