@@ -183,7 +183,8 @@ try {
   await page.locator('.studio-file-browser').waitFor({ state: 'visible', timeout: 10000 })
   await capture(page, '13-canvas-mobile-files-drawer-390x884.png')
 
-  // Open the seeded file from the dashboard; capture editor, split, preview and mobile layouts.
+  // Open the seeded file from the desktop dashboard; capture editor, split, preview and mobile layouts.
+  await page.setViewportSize({ width: 1600, height: 900 })
   await page.goto(baseUrl, { waitUntil: 'domcontentloaded' })
   await page.locator('.dashboard-page').waitFor({ state: 'visible', timeout: 20000 })
   await page.locator('.dashboard-recent-file').filter({ hasText: 'Welcome.md' }).first().click()
