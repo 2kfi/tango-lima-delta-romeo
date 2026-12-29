@@ -417,7 +417,7 @@ function FileExplorer({
               title={file.path}
             >
               <span className={'file-glyph ' + (file.isDirectory ? 'folder-glyph' : 'document-glyph')} aria-hidden="true">
-                {file.isDirectory && <span className="material-symbols-outlined file-chevron">{isExpanded ? 'expand_more' : 'chevron_right'}</span>}
+                {file.isDirectory && <span className={'material-symbols-outlined file-chevron' + (isExpanded ? ' is-expanded' : '')} aria-hidden="true">chevron_right</span>}
                 <span className="material-symbols-outlined">{file.isDirectory ? (isExpanded ? 'folder_open' : 'folder') : fileExtension(file.path) === 'md' ? 'description' : 'insert_drive_file'}</span>
               </span>
               <span className="explorer-entry-name">{file.name}</span>
@@ -459,9 +459,9 @@ function FileExplorer({
           <h2 id="project-files-heading">Files</h2>
         </div>
         <div className="explorer-tools">
-          <button type="button" title="New file" aria-label="New file" onClick={onCreateFile}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
-          <button type="button" title="New folder" aria-label="New folder" onClick={onCreateFolder}><span className="material-symbols-outlined" aria-hidden="true">create_new_folder</span></button>
-          <button type="button" title="Upload files" aria-label="Upload files" onClick={() => inputRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload</span></button>
+          <button type="button" className="icon-btn-expandable" aria-label="New file" onClick={onCreateFile}><span className="material-symbols-outlined" aria-hidden="true">add</span><span className="icon-btn-label">New file</span></button>
+          <button type="button" className="icon-btn-expandable" aria-label="New folder" onClick={onCreateFolder}><span className="material-symbols-outlined" aria-hidden="true">create_new_folder</span><span className="icon-btn-label">New folder</span></button>
+          <button type="button" className="icon-btn-expandable" aria-label="Upload files" onClick={() => inputRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload</span><span className="icon-btn-label">Upload</span></button>
           <input ref={inputRef} type="file" multiple hidden onChange={handleUploadChange} />
         </div>
       </div>
@@ -471,7 +471,7 @@ function FileExplorer({
       </label>
       <div className="explorer-section-label">
         <span>EXPLORER</span>
-        <span className="tabular-nums">{files.filter((file) => !file.isDirectory).length} files</span>
+        <span className="tabular-nums"><AnimatedNumber value={files.filter((file) => !file.isDirectory).length} /> files</span>
       </div>
       <div className="vellum-drag-hint">Drag → Canvas</div>
       <div className="explorer-tree" role="group" aria-label="Workspace files">
@@ -581,8 +581,8 @@ function BoardOverview({
         <section className="dashboard-sidebar-section">
           <p className="dashboard-section-label">WORKSPACE</p>
           <div className="dashboard-stat-grid">
-            <div className="dashboard-stat-card"><strong className="tabular-nums">{boards.length}</strong><span>Active boards</span></div>
-            <div className="dashboard-stat-card"><strong className="tabular-nums">{recentFiles.length}</strong><span>Project files</span></div>
+            <div className="dashboard-stat-card"><strong className="tabular-nums"><AnimatedNumber value={boards.length} /></strong><span>Active boards</span></div>
+            <div className="dashboard-stat-card"><strong className="tabular-nums"><AnimatedNumber value={recentFiles.length} /></strong><span>Project files</span></div>
           </div>
         </section>
         <section className="dashboard-sidebar-section">
@@ -605,7 +605,7 @@ function BoardOverview({
       </aside>
       <div className="dashboard-main">
         <header className="dashboard-page-heading">
-          <div><p className="eyebrow eyebrow-doto">WORKSPACE BOARDS</p><h1>Workspace boards</h1><p className="overview-description">Jump back into a collaborative canvas or open a linked project file.</p></div>
+          <div><h1>Workspace boards</h1><p className="overview-description">Jump back into a collaborative canvas or open a linked project file.</p></div>
           <div className="dashboard-heading-actions">
             <button className="workspace-quiet-button" type="button" onClick={() => importRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload_file</span>Import file</button>
             <input ref={importRef} type="file" multiple hidden onChange={handleImport} />
@@ -680,6 +680,7 @@ function FileEditor({
   const [saving, setSaving] = useState(false)
   const [mode, setMode] = useState<'edit' | 'split' | 'preview'>('edit')
   const [languageSupport, setLanguageSupport] = useState<LanguageSupport | null>(null)
+  const fileModeRef = useRef<HTMLDivElement | null>(null)
   const isMarkdown = ['md', 'markdown'].includes(fileExtension(path))
   const isDirty = content !== savedContent
   const languageDescription = useMemo(() => LanguageDescription.matchFilename(languages, path), [path])
@@ -761,7 +762,8 @@ function FileEditor({
         </div>
         <div className="file-editor-actions">
           {isMarkdown && (
-            <div className="file-mode-switch" role="group" aria-label="Markdown view">
+            <div className="file-mode-switch" role="group" aria-label="Markdown view" ref={fileModeRef}>
+              <SegmentedIndicator containerRef={fileModeRef} activeSelector=".is-active" className="is-surface" inset={3} activeKey={mode} />
               <button type="button" className={mode === 'edit' ? 'is-active' : ''} aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>Edit</button>
               <button type="button" className={mode === 'split' ? 'is-active' : ''} aria-pressed={mode === 'split'} onClick={() => setMode('split')}>Split</button>
               <button type="button" className={mode === 'preview' ? 'is-active' : ''} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>Preview</button>
@@ -817,10 +819,11 @@ function FileEditor({
 function StudioZoomControls() {
   const editor = useEditor()
   const zoom = useValue('studio zoom level', () => editor.getCamera().z, [editor])
+  const percent = Math.round(zoom * 100)
   return (
     <div className="studio-zoom-control vellum-zoom-pill" role="toolbar" aria-label="Canvas zoom">
       <button type="button" aria-label="Zoom out" onClick={() => editor.zoomOut()}><span className="material-symbols-outlined" aria-hidden="true">remove</span></button>
-      <output className="tabular-nums">{Math.round(zoom * 100)}%</output>
+      <output className="tabular-nums" aria-live="off"><AnimatedNumber value={percent} />%</output>
       <button type="button" aria-label="Zoom in" onClick={() => editor.zoomIn()}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
     </div>
   )
@@ -844,6 +847,81 @@ function usePopoverDismissal(refs: Array<{ current: HTMLElement | null }>, open:
       document.removeEventListener('pointerdown', handlePointerDown)
     }
   }, [open, onClose, refs])
+}
+
+function SegmentedIndicator({ containerRef, activeSelector, className = '', inset = 3, activeKey }: { containerRef: { current: HTMLElement | null }; activeSelector: string; className?: string; inset?: number; activeKey?: string | number }) {
+  const [style, setStyle] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const update = () => {
+      const active = container.querySelector<HTMLElement>(activeSelector)
+      if (!active) { setStyle(null); return }
+      const c = container.getBoundingClientRect()
+      const a = active.getBoundingClientRect()
+      setStyle({ x: a.left - c.left + inset, y: a.top - c.top + inset, w: Math.max(0, a.width - inset * 2), h: Math.max(0, a.height - inset * 2) })
+    }
+    update()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    ro?.observe(container)
+    for (const child of Array.from(container.children)) if (child instanceof HTMLElement) ro?.observe(child)
+    window.addEventListener('resize', update)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', update) }
+  }, [containerRef, activeSelector, inset, activeKey])
+
+  if (!style) return null
+  return <span className={'segmented-indicator ' + className} style={{ width: style.w, height: style.h, transform: `translate(${style.x}px, ${style.y}px)` }} aria-hidden="true" />
+}
+
+function NavIndicator({ containerRef }: { containerRef: { current: HTMLElement | null } }) {
+  const [style, setStyle] = useState<{ x: number; w: number } | null>(null)
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const update = () => {
+      const active = container.querySelector<HTMLElement>('[aria-current="page"], [aria-selected="true"].is-active, .is-active')
+      if (!active) { setStyle(null); return }
+      const c = container.getBoundingClientRect()
+      const a = active.getBoundingClientRect()
+      const pad = 12
+      setStyle({ x: a.left - c.left + pad, w: Math.max(0, a.width - pad * 2) })
+    }
+    update()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    ro?.observe(container)
+    for (const child of Array.from(container.children)) if (child instanceof HTMLElement) ro?.observe(child)
+    window.addEventListener('resize', update)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', update) }
+  }, [containerRef])
+  if (!style) return null
+  return <span className="nav-tab-indicator" style={{ width: style.w, transform: `translateX(${style.x}px)` }} aria-hidden="true" />
+}
+
+function AnimatedNumber({ value, className = '' }: { value: number; className?: string }) {
+  const [display, setDisplay] = useState(value)
+  const prev = useRef(value)
+  useEffect(() => {
+    const from = prev.current
+    const to = value
+    if (from === to) return
+    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    if (reduce) { prev.current = to; setDisplay(to); return }
+    const duration = 220
+    let raf = 0
+    const start = performance.now()
+    const tick = (now: number) => {
+      const t = Math.min(1, (now - start) / duration)
+      const eased = 1 - Math.pow(1 - t, 3)
+      setDisplay(Math.round(from + (to - from) * eased))
+      if (t < 1) raf = requestAnimationFrame(tick)
+      else prev.current = to
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [value])
+  useEffect(() => { prev.current = value }, []) // mount only
+  return <span className={className}>{display}</span>
 }
 const VELLUM_INKS = [
   { id: 'green', label: 'Botanical Pine', hex: '#143D2B' },
@@ -917,6 +995,9 @@ function BoardEditor({
   const [activeInk, setActiveInk] = useState<InkId>('green')
   const [activeTool, setActiveTool] = useState('select')
   const boardMenuRef = useRef<HTMLDivElement>(null)
+  const modeSwitchRef = useRef<HTMLElement | null>(null)
+  const bgSwitchRef = useRef<HTMLDivElement | null>(null)
+  const penModeRef = useRef<HTMLDivElement | null>(null)
   const closePopovers = useCallback(() => {
     setBoardMenuOpen(false)
   }, [])
@@ -1231,17 +1312,19 @@ function BoardEditor({
             <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>Files</span>
           </button>
           <span className="studio-header-separator" />
-          <button type="button" className="studio-icon-button" title="Undo · Ctrl/⌘ Z" aria-label="Undo" onClick={() => editorRef.current?.undo()}><span className="material-symbols-outlined" aria-hidden="true">undo</span></button>
-          <button type="button" className="studio-icon-button" title="Redo · Ctrl/⌘ Shift Z" aria-label="Redo" onClick={() => editorRef.current?.redo()}><span className="material-symbols-outlined" aria-hidden="true">redo</span></button>
+          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Undo" onClick={() => editorRef.current?.undo()}><span className="material-symbols-outlined" aria-hidden="true">undo</span><span className="icon-btn-label">Undo</span></button>
+          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Redo" onClick={() => editorRef.current?.redo()}><span className="material-symbols-outlined" aria-hidden="true">redo</span><span className="icon-btn-label">Redo</span></button>
           <span className="studio-header-separator" />
-          <div className="studio-background-switch" role="group" aria-label="Canvas background">
+          <div className="studio-background-switch" role="group" aria-label="Canvas background" ref={bgSwitchRef}>
+            <SegmentedIndicator containerRef={bgSwitchRef} activeSelector='[aria-pressed="true"]' className="is-soft" inset={2} activeKey={backgroundMode} />
             <button type="button" aria-label="Blank canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}>Blank</button>
             <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}>Dots</button>
             <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}>Grid</button>
           </div>
         </div>
 
-        <nav className="studio-header-pill studio-mode-switch" aria-label="Canvas mode">
+        <nav className="studio-header-pill studio-mode-switch" aria-label="Canvas mode" ref={modeSwitchRef}>
+          <SegmentedIndicator containerRef={modeSwitchRef} activeSelector=".is-active" className="" inset={5} activeKey={studioMode} />
           <button type="button" className={studioMode === 'contribute' ? 'is-active' : ''} aria-pressed={studioMode === 'contribute'} onClick={() => { setStudioMode('contribute'); if (!chatOpen) onToggleChat() }}>
             <span className="material-symbols-outlined" aria-hidden="true">chat_bubble_outline</span>Contribute
           </button>
@@ -1306,7 +1389,8 @@ function BoardEditor({
           </div>
           <div className="vellum-pen-style" aria-label="Pen and style">
             <p className="dashboard-section-label">PEN &amp; STYLE</p>
-            <div className="vellum-mode-switch" role="group" aria-label="Drawing mode">
+            <div className="vellum-mode-switch" role="group" aria-label="Drawing mode" ref={penModeRef}>
+              <SegmentedIndicator containerRef={penModeRef} activeSelector=".is-active" className="is-soft" inset={2} activeKey={penMode} />
               {(['pen', 'marker', 'laser'] as const).map((mode) => (
                 <button key={mode} type="button" className={penMode === mode ? 'is-active' : ''} aria-pressed={penMode === mode} onClick={() => applyPenMode(mode)}>
                   {mode === 'pen' ? 'Pen' : mode === 'marker' ? 'Marker' : 'Laser'}
@@ -1515,7 +1599,7 @@ function WorkspaceDock({
           <p className="eyebrow">CONVERSATION</p>
           <strong>Team chat</strong>
         </div>
-        <button type="button" className="dock-close" aria-label="Close chat" onClick={onClose}><span className="material-symbols-outlined" aria-hidden="true">close</span></button>
+        <button type="button" className="dock-close icon-btn-expandable" aria-label="Close chat" onClick={onClose}><span className="material-symbols-outlined" aria-hidden="true">close</span><span className="icon-btn-label">Close</span></button>
       </header>
       <ChatPanel roomId={roomId} username={username} />
     </aside>
@@ -1536,9 +1620,12 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [dockOpen, setDockOpen] = useState(() => Boolean(roomId) && window.matchMedia('(min-width: 1181px)').matches)
   const [notice, setNotice] = useState('')
   const [dashboardSearch, setDashboardSearch] = useState('')
+  const surfaceDirection: 'forward' | 'back' = 'forward'
   const fileInsertHandler = useRef<BoardFileInsertHandler | null>(null)
   const explorerTriggerRef = useRef<HTMLButtonElement | null>(null)
   const chatTriggerRef = useRef<HTMLButtonElement | null>(null)
+  const dashboardNavRef = useRef<HTMLElement | null>(null)
+  const fileNavRef = useRef<HTMLElement | null>(null)
 
   const refreshFiles = useCallback(async () => {
     setFilesLoading(true)
@@ -1834,10 +1921,11 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           {!roomId && !selectedFile && (
             <header className="workspace-topbar dashboard-topbar">
               <div className="dashboard-topbar-brand"><VellumBrand /></div>
-              <nav className="dashboard-topbar-nav" aria-label="Primary">
+              <nav className="dashboard-topbar-nav" aria-label="Primary" ref={dashboardNavRef}>
                 <button type="button" className="is-active" aria-current="page" onClick={returnToBoards}>Dashboard</button>
                 <button type="button" onClick={openFirstBoard}>Canvas</button>
                 <button type="button" onClick={openFirstFile}>File Editor</button>
+                <NavIndicator containerRef={dashboardNavRef} />
               </nav>
               <div className="dashboard-topbar-actions">
                 <label className="dashboard-search">
@@ -1857,10 +1945,11 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           {selectedFile && !roomId && (
             <header className="workspace-topbar file-topbar">
               <button type="button" className="file-topbar-brand" onClick={returnToBoards} aria-label="Back to dashboard"><VellumBrand compact /></button>
-              <nav className="file-topbar-nav" aria-label="Primary">
+              <nav className="file-topbar-nav" aria-label="Primary" ref={fileNavRef}>
                 <button type="button" onClick={returnToBoards}>Dashboard</button>
                 <button type="button" onClick={openFirstBoard}>Canvas</button>
                 <button type="button" className="is-active" aria-current="page">File Editor</button>
+                <NavIndicator containerRef={fileNavRef} />
               </nav>
               <div className="file-topbar-path"><span>Workspace</span><span aria-hidden="true">/</span><strong>{selectedFile}</strong></div>
               <div className="file-topbar-actions">
@@ -1874,47 +1963,49 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
           )}
 
           <main id="workspace-content" tabIndex={-1} className="workspace-content">
-            {roomId ? (
-              <BoardEditor
-                roomId={roomId}
-                username={user.username}
-                boards={boards}
-                files={files}
-                filesLoading={filesLoading}
-                filesError={filesError}
-                activeDirectory={activeDirectory}
-                onDirectoryChange={setActiveDirectory}
-                onOpenBoard={openBoard}
-                onOpenFile={openFile}
-                onUploadFiles={(incoming, directory) => void uploadFiles(incoming, directory)}
-                onCreateFile={() => void createFile()}
-                onCreateFolder={() => void createFolder()}
-                onDeleteFile={deleteFile}
-                onAddFileToBoard={addFileToBoard}
-                chatOpen={dockOpen}
-                onToggleChat={() => setDockOpen((value) => !value)}
-                onCopyLink={copyBoardLink}
-                onInsertFileReady={registerFileInsertHandler}
-              />
-            ) : selectedFile ? (
-              <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
-            ) : (
-              <BoardOverview
-                boards={boards}
-                files={files}
-                loading={boardsLoading}
-                error={boardsError}
-                search={dashboardSearch}
-                onSearchChange={setDashboardSearch}
-                onRefresh={() => void refreshBoards()}
-                onOpen={openBoard}
-                onCreate={createBoard}
-                onOpenFile={openFile}
-                onOpenCanvas={openFirstBoard}
-                onOpenFiles={openFirstFile}
-                onImportFiles={(incoming) => void uploadFiles(incoming, '')}
-              />
-            )}
+            <div key={roomId ? `board:${roomId}` : selectedFile ? `file:${selectedFile}` : 'dashboard'} className={'workspace-surface' + (!roomId ? ' workspace-surface--' + surfaceDirection : '')}>
+              {roomId ? (
+                <BoardEditor
+                  roomId={roomId}
+                  username={user.username}
+                  boards={boards}
+                  files={files}
+                  filesLoading={filesLoading}
+                  filesError={filesError}
+                  activeDirectory={activeDirectory}
+                  onDirectoryChange={setActiveDirectory}
+                  onOpenBoard={openBoard}
+                  onOpenFile={openFile}
+                  onUploadFiles={(incoming, directory) => void uploadFiles(incoming, directory)}
+                  onCreateFile={() => void createFile()}
+                  onCreateFolder={() => void createFolder()}
+                  onDeleteFile={deleteFile}
+                  onAddFileToBoard={addFileToBoard}
+                  chatOpen={dockOpen}
+                  onToggleChat={() => setDockOpen((value) => !value)}
+                  onCopyLink={copyBoardLink}
+                  onInsertFileReady={registerFileInsertHandler}
+                />
+              ) : selectedFile ? (
+                <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
+              ) : (
+                <BoardOverview
+                  boards={boards}
+                  files={files}
+                  loading={boardsLoading}
+                  error={boardsError}
+                  search={dashboardSearch}
+                  onSearchChange={setDashboardSearch}
+                  onRefresh={() => void refreshBoards()}
+                  onOpen={openBoard}
+                  onCreate={createBoard}
+                  onOpenFile={openFile}
+                  onOpenCanvas={openFirstBoard}
+                  onOpenFiles={openFirstFile}
+                  onImportFiles={(incoming) => void uploadFiles(incoming, '')}
+                />
+              )}
+            </div>
           </main>
         </div>
 
