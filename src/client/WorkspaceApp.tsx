@@ -1228,7 +1228,7 @@ function BoardEditor({
             )}
           </div>
           <span className="studio-header-separator" />
-          <button type="button" className={'studio-header-action' + (filesPanelOpen ? ' is-selected' : '')} aria-pressed={filesPanelOpen} onClick={() => setFilesPanelOpen((value) => !value)}>
+          <button type="button" className={'studio-header-action' + (filesPanelOpen ? ' is-selected' : '')} aria-pressed={filesPanelOpen} aria-label="Files" onClick={() => setFilesPanelOpen((value) => !value)}>
             <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>Files</span>
           </button>
           <span className="studio-header-separator" />
