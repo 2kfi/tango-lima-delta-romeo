@@ -6544,3 +6544,47 @@ button {
     overflow-y: auto;
   }
 }
+
+
+/* Keep the SDK-owned StylePanel clear of the Vellum header and chat drawer. */
+@media (min-width: 700px) {
+  .studio-canvas .tlui-style-panel {
+    inset-block-start: 72px !important;
+    inset-inline-end: 12px !important;
+  }
+}
+
+@media (min-width: 1181px) {
+  .workspace-shell.is-dock-open .studio-canvas .tlui-style-panel {
+    inset-inline-end: 356px !important;
+  }
+}
+
+@media (max-width: 699px) {
+  .studio-canvas .tlui-style-panel,
+  .studio-canvas .tlui-main-toolbar__mobile-style-panel {
+    inset-block-start: max(58px, calc(env(safe-area-inset-top) + 54px)) !important;
+    inset-block-end: auto !important;
+    inset-inline-end: 8px !important;
+    max-height: calc(100dvh - 130px) !important;
+    overflow-y: auto;
+  }
+
+  .canvas-quick-actions {
+    inset-block-start: max(106px, calc(env(safe-area-inset-top) + 100px));
+    inset-block-end: auto;
+    inset-inline-start: 10px;
+    inset-inline-end: auto;
+    max-width: calc(100% - 20px);
+    transform: none;
+  }
+
+  .studio-templates-menu,
+  .studio-timer-menu {
+    inset-block-start: max(152px, calc(env(safe-area-inset-top) + 146px));
+    inset-block-end: auto;
+    inset-inline-start: 10px;
+    inset-inline-end: auto;
+    transform: none;
+  }
+}
