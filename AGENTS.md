@@ -51,8 +51,9 @@ Use a compact intentional type scale. The 8px spacing rhythm is the default; a 4
 ## Canvas shell and interaction
 
 - Three floating header groups: board switcher / files / undo-redo / background controls; Contribute / Create / Present; signed-in user / Chat / Share.
-- Dark floating **vertical tool rail** at the left on desktop and tablet. On portrait mobile it becomes a compact horizontal bottom rail; mobile landscape keeps the vertical rail.
-- Floating **Pen & Style** panel provides Pen / Marker / Laser, color swatches, stroke pattern, Hand / Mono, size, and cursor visibility.
+- Keep tldraw's native UI enabled in `BoardEditor` (do not pass `hideUi`). Its SDK `Toolbar` owns the responsive tool rail and built-in overflow menu; its `StylePanel` owns color, opacity, fill, stroke, font, and size controls; its `QuickActions` owns contextual selection actions.
+- Do not recreate tldraw's built-in tool, style, or selection controls with parallel React components. Use `components` slots to hide only SDK panels replaced by the Vellum header or custom zoom controls.
+- Keep the Vellum-specific Section / Templates / Timer actions separate from the SDK toolbar.
 - Canvas background modes: plain, 20px dots, and 24px grid; the preference is per board and stored locally.
 - Desktop file browser and Team chat are independent floating side panels. Chat may become a drawer on tablet/mobile. File browser remains reachable on all viewports.
 - Keep the zoom controls reachable without obscuring canvas content.
