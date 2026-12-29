@@ -209,7 +209,7 @@ try {
   const roomId = new URL(page.url()).searchParams.get('room')
   assert.ok(roomId, 'The New board action should navigate to a board')
   await page.locator('.studio-canvas-header').waitFor({ state: 'visible', timeout: 30000 })
-  await page.locator('.studio-tool-rail').waitFor({ state: 'visible', timeout: 30000 })
+  await page.locator('.tlui-toolbar').waitFor({ state: 'visible', timeout: 30000 })
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Desktop zoom controls and preview notice')
   assert.ok(await page.locator('.tlui-toolbar button').count() >= 6, 'Native tldraw toolbar should expose its primary tools')
   await capture(page, '06-canvas-desktop-1600x900.png')
