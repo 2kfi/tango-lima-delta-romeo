@@ -646,7 +646,7 @@ function FileEditor({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [mode, setMode] = useState<'edit' | 'preview'>('edit')
+  const [mode, setMode] = useState<'edit' | 'split' | 'preview'>('edit')
   const [languageSupport, setLanguageSupport] = useState<LanguageSupport | null>(null)
   const isMarkdown = ['md', 'markdown'].includes(fileExtension(path))
   const isDirty = content !== savedContent
@@ -730,8 +730,9 @@ function FileEditor({
         <div className="file-editor-actions">
           {isMarkdown && (
             <div className="file-mode-switch" role="group" aria-label="Markdown view">
-              <button type="button" className={mode === 'edit' ? 'is-active' : ''} onClick={() => setMode('edit')}>Edit</button>
-              <button type="button" className={mode === 'preview' ? 'is-active' : ''} onClick={() => setMode('preview')}>Preview</button>
+              <button type="button" className={mode === 'edit' ? 'is-active' : ''} aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>Edit</button>
+              <button type="button" className={mode === 'split' ? 'is-active' : ''} aria-pressed={mode === 'split'} onClick={() => setMode('split')}>Split</button>
+              <button type="button" className={mode === 'preview' ? 'is-active' : ''} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>Preview</button>
             </div>
           )}
           <button className="workspace-primary-button save-button" type="button" disabled={!isDirty || saving || loading} onClick={() => void save()}>
@@ -740,28 +741,37 @@ function FileEditor({
         </div>
       </header>
       {error && <p className="file-editor-error" role="alert">{error}</p>}
-      <div className="file-editor-body">
+      <div className={'file-editor-body' + (isMarkdown && mode === 'split' ? ' is-split' : '')}>
         {loading ? <p className="workspace-message">Opening file…</p> : isMarkdown && mode === 'preview'
           ? <MarkdownPreview content={content} />
-          : (
-            <CodeMirror
-              value={content}
-              height="100%"
-              theme="light"
-              extensions={languageSupport ? [languageSupport] : []}
-              onChange={setContent}
-              basicSetup={{
-                lineNumbers: true,
-                foldGutter: true,
-                highlightActiveLine: true,
-                highlightActiveLineGutter: true,
-                bracketMatching: true,
-                closeBrackets: true,
-                autocompletion: true,
-              }}
-              aria-label={'Edit ' + path}
-            />
-          )}
+          : isMarkdown && mode === 'split'
+            ? (
+              <div className="file-editor-split">
+                <div className="file-editor-source">
+                  <CodeMirror
+                    value={content}
+                    height="100%"
+                    theme="light"
+                    extensions={languageSupport ? [languageSupport] : []}
+                    onChange={setContent}
+                    basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
+                    aria-label={'Edit ' + path}
+                  />
+                </div>
+                <div className="file-editor-preview"><MarkdownPreview content={content} /></div>
+              </div>
+            )
+            : (
+              <CodeMirror
+                value={content}
+                height="100%"
+                theme="light"
+                extensions={languageSupport ? [languageSupport] : []}
+                onChange={setContent}
+                basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
+                aria-label={'Edit ' + path}
+              />
+            )}
       </div>
       <footer className="file-editor-footer">
         <span>{languageDescription?.name ?? 'Plain text'}</span>
