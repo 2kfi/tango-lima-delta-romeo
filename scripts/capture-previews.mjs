@@ -91,6 +91,19 @@ async function assertCanvasLayout(page, label) {
   assert.ok(middle.x + middle.width <= right.x + 4, label + ': middle and right header groups must not overlap')
 }
 
+async function assertNoOverlap(page, firstSelector, secondSelector, label) {
+  const [first, second] = await Promise.all([
+    page.locator(firstSelector).boundingBox(),
+    page.locator(secondSelector).boundingBox(),
+  ])
+  assert.ok(first && second, label + ': both controls should be visible')
+  const overlaps = first.x < second.x + second.width
+    && first.x + first.width > second.x
+    && first.y < second.y + second.height
+    && first.y + first.height > second.y
+  assert.ok(!overlaps, label + ': controls should not overlap')
+}
+
 try {
   await mkdir(outputDirectory, { recursive: true })
 
@@ -180,6 +193,7 @@ try {
   assert.ok(roomId, 'The New board action should navigate to a board')
   await page.locator('.studio-canvas-header').waitFor({ state: 'visible', timeout: 30000 })
   await page.locator('.studio-tool-rail').waitFor({ state: 'visible', timeout: 30000 })
+  await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Desktop zoom controls and preview notice')
   await capture(page, '06-canvas-desktop-1600x900.png')
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
@@ -233,6 +247,8 @@ try {
   await mobileStyleToggle.click()
   await page.locator('.studio-style-panel').waitFor({ state: 'visible', timeout: 10000 })
   await page.locator('.studio-mobile-paper-control').waitFor({ state: 'visible', timeout: 10000 })
+  await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Mobile zoom controls and preview notice')
+  await assertNoOverlap(page, '.canvas-quick-actions', '.studio-panel-heading', 'Mobile quick actions and inspector heading')
   await capture(page, '12-canvas-mobile-style-drawer-390x884.png')
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
