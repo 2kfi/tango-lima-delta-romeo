@@ -6587,3 +6587,75 @@ button {
     transform: none;
   }
 }
+
+/* Project-file cells (plugins/cells.tsx) */
+.vellum-cell {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  border: 1px solid #C2C8C1;
+  border-radius: 8px;
+  background: #FFFFFF;
+  color: #252620;
+  font-family: Inter, ui-sans-serif, system-ui, sans-serif;
+}
+.vellum-cell-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex: 0 0 auto;
+  padding: 6px 8px 6px 12px;
+  border-bottom: 1px solid #EFEEEB;
+  background: #F5F3F0;
+}
+.vellum-cell-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  font-weight: 600;
+}
+.vellum-cell-open {
+  flex: 0 0 auto;
+  min-height: 28px;
+  padding: 2px 10px;
+  border: 1px solid #C2C8C1;
+  border-radius: 999px;
+  background: #FFFFFF;
+  color: #143D2B;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.vellum-cell-open:hover { background: #EFEEEB; }
+.vellum-cell-open:focus-visible,
+.vellum-cell-body:focus-visible { outline: 2px solid #143D2B; outline-offset: 1px; }
+.vellum-cell-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin: 0;
+  overflow: auto;
+}
+.vellum-cell-markdown { padding: 8px 16px 16px; font-size: 14px; line-height: 1.5; }
+.vellum-cell-markdown pre { overflow-x: auto; padding: 8px; border-radius: 6px; background: #F5F3F0; }
+.vellum-cell-code {
+  padding: 12px 16px;
+  background: #30312F;
+  color: #F2F1ED;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+}
+.vellum-cell-web { width: 100%; border: 0; background: #FFFFFF; }
+.vellum-cell-file {
+  display: flex;
+  align-items: center;
+  padding: 8px 16px;
+  color: #576158;
+  font-size: 13px;
+}
+.vellum-cell-file span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

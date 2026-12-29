@@ -119,3 +119,79 @@ test('project-file routes enforce access rules and keep paths inside the workspa
     await rm(dataDir, { recursive: true, force: true })
   }
 })
+
+test('project-file preview serves files inline behind a restrictive CSP', async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'tldr-project-preview-test-'))
+  const filesDir = join(dataDir, 'projects', 'default', 'files')
+  const siteDir = join(filesDir, 'site')
+  await mkdir(siteDir, { recursive: true })
+  await writeFile(join(siteDir, 'index.html'), '<h1>Hi</h1><script src="app.js"></script>')
+  await writeFile(join(siteDir, 'app.js'), 'console.log(1)')
+  await writeFile(join(siteDir, 'logo.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]))
+  await writeFile(join(siteDir, 'icon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+
+  let authenticated = true
+  const app = Fastify({ logger: false })
+  await app.register(projectFileRoutes, {
+    dataDir,
+    isSameOrigin: () => true,
+    isAuthenticated: () => authenticated,
+  })
+  await app.ready()
+
+  try {
+    authenticated = false
+    const unauthorized = await app.inject({ method: 'GET', url: '/api/files/preview/site/index.html' })
+    assert.equal(unauthorized.statusCode, 401)
+    authenticated = true
+
+    for (const url of [
+      '/api/files/preview?path=..%2Foutside.txt',
+      '/api/files/preview/..%2Foutside.txt',
+      '/api/files/preview/%2e%2e%2foutside.txt',
+      '/api/files/preview/site%2F..%2F..%2Foutside.txt',
+    ]) {
+      const response = await app.inject({ method: 'GET', url })
+      assert.equal(response.statusCode, 400, `expected ${url} to be rejected, got ${response.statusCode}`)
+    }
+
+    const page = await app.inject({ method: 'GET', url: '/api/files/preview/site/index.html' })
+    assert.equal(page.statusCode, 200)
+    assert.match(page.headers['content-type'] ?? '', /^text\/html/)
+    assert.equal(page.headers['content-disposition'], undefined)
+    assert.match(page.headers['cache-control'] ?? '', /no-store/)
+    assert.equal(page.headers['x-content-type-options'], 'nosniff')
+    const csp = page.headers['content-security-policy'] ?? ''
+    assert.match(csp, /default-src 'none'/)
+    assert.match(csp, /script-src 'self'/)
+    assert.match(csp, /connect-src 'none'/)
+    assert.match(csp, /frame-ancestors 'self'/)
+    assert.match(page.body, /<h1>Hi<\/h1>/)
+
+    // Relative assets resolve through the same wildcard route.
+    const script = await app.inject({ method: 'GET', url: '/api/files/preview/site/app.js' })
+    assert.equal(script.statusCode, 200)
+    assert.match(script.headers['content-type'] ?? '', /javascript/)
+
+    const queryForm = await app.inject({ method: 'GET', url: '/api/files/preview?path=site%2Findex.html' })
+    assert.equal(queryForm.statusCode, 200)
+    assert.match(queryForm.headers['content-type'] ?? '', /^text\/html/)
+
+    const png = await app.inject({ method: 'GET', url: '/api/files/preview/site/logo.png' })
+    assert.equal(png.statusCode, 200)
+    assert.equal(png.headers['content-type'], 'image/png')
+
+    const svg = await app.inject({ method: 'GET', url: '/api/files/preview/site/icon.svg' })
+    assert.equal(svg.statusCode, 200)
+    assert.match(svg.headers['content-security-policy'] ?? '', /default-src 'none'.*sandbox/)
+
+    const missing = await app.inject({ method: 'GET', url: '/api/files/preview/site/nope.html' })
+    assert.equal(missing.statusCode, 404)
+
+    const directory = await app.inject({ method: 'GET', url: '/api/files/preview/site' })
+    assert.equal(directory.statusCode, 400)
+  } finally {
+    await app.close()
+    await rm(dataDir, { recursive: true, force: true })
+  }
+})
