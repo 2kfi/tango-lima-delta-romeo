@@ -6136,6 +6136,11 @@ button {
     font-size: 9px;
   }
 
+  .studio-canvas.has-inspector .canvas-quick-actions {
+    inset-block-start: calc(100% - min(55vh, 390px) - 80px);
+    inset-block-end: auto;
+  }
+
   .studio-templates-menu,
   .studio-timer-menu {
     inset-inline-start: auto;
@@ -6398,6 +6403,10 @@ button {
 
   .canvas-quick-actions {
     inset-block-end: 8px;
+  }
+
+  .studio-canvas.has-inspector .canvas-quick-actions {
+    display: none;
   }
 
   .canvas-license-note {
