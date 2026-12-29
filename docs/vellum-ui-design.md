@@ -37,6 +37,10 @@ The editor retains the project-file browser and CodeMirror editor. Markdown file
 
 The sign-in card follows the Vellum paper-and-dot visual language. Authentication deliberately continues to use the repository's real username/password endpoints and first-run setup flow.
 
+### Icon loading
+
+Material Symbols Outlined uses `display=block` and a small CSS size guard so icon ligature names (for example `folder_open`) do not flash as visible text before the font loads.
+
 ## Backend capabilities kept intact
 
 - Username/password authentication, optional registration, first-run administrator setup and session-cookie verification.

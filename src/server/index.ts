@@ -75,8 +75,26 @@ await app.register(helmet, {
 
 // Cookie parsing must run before route hooks that read the session cookie.
 await app.register(cookie)
-await app.register(rateLimit, { global: false })
+await app.register(rateLimit, {
+  global: false,
+  errorResponseBuilder: (_request, context) => {
+    const seconds = Math.max(1, Math.ceil(context.ttl / 1000))
+    const retryIn = context.after || `${seconds} seconds`
+    const err = Object.assign(
+      new Error(`Too many attempts. Try again in ${retryIn}.`),
+      { statusCode: context.statusCode },
+    )
+    return err
+  },
+})
 await app.register(websocketPlugin, { options: { maxPayload: 4 * 1024 * 1024 } })
+
+app.setErrorHandler((error: Error & { statusCode?: number }, _request, reply) => {
+  if (error.statusCode === 429) {
+    return reply.code(429).send({ error: error.message || 'Too many attempts. Try again later.' })
+  }
+  return reply.send(error)
+})
 
 const sessionSockets = new Map<string, Set<WebSocket>>()
 
@@ -216,6 +234,12 @@ app.post<{
     config: { rateLimit: { max: 3, timeWindow: '15 minutes' } },
   },
   async (request, reply) => {
+    if (SETUP_TOKEN.length < 32) {
+      return reply.code(503).send({
+        error:
+          'Initial setup is unavailable because SETUP_TOKEN is not configured. Set a SETUP_TOKEN environment variable (at least 32 characters) and restart the server.',
+      })
+    }
     if (!validSetupToken(request.body?.setupToken)) {
       return reply.code(403).send({ error: 'The initial setup token is missing or invalid.' })
     }
