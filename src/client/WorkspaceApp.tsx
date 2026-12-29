@@ -824,8 +824,9 @@ function StudioZoomControls() {
   const buttonRef = useRef<HTMLButtonElement>(null)
   const menuRef = useRef<HTMLDivElement>(null)
 
-  const closeZoomMenu = useCallback(() => setZoomMenuOpen(false), [])
+  const closeZoomMenu = useCallback(() => { setZoomMenuOpen(false); buttonRef.current?.focus() }, [])
   usePopoverDismissal([buttonRef, menuRef], zoomMenuOpen, closeZoomMenu)
+  useEffect(() => { if (zoomMenuOpen) menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus() }, [zoomMenuOpen])
 
   const setZoomLevel = useCallback((value: number) => {
     const camera = editor.getCamera()
@@ -1081,7 +1082,7 @@ function BoardEditor({
       setCanRedo(editor.getCanRedo())
     }
     syncHistory()
-    const unsub = editor.store.listen(syncHistory, { scope: 'document', source: 'user' })
+    const unsub = editor.store.listen(syncHistory, { scope: 'document' })
     historyCleanupRef.current = unsub
   }, [])
 
