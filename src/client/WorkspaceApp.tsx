@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, createShapeId, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultFontStyle, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, createShapeId, defaultShapeUtils, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultFontStyle, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -862,10 +862,12 @@ function BoardEditor({
   onInsertFileReady: (handler: BoardFileInsertHandler | null) => void
 }) {
   const pluginProps = useMemo(() => getPluginProps(), [])
+  const allShapeUtils = useMemo(() => [...defaultShapeUtils, ...(pluginProps.shapeUtils ?? [])], [pluginProps.shapeUtils])
+  // Include default + plugin shape utils in the synced store schema so custom vellum cells validate.
   const store = useSync({
     uri: window.location.origin + '/connect/' + roomId,
     assets: multiplayerAssets,
-    shapeUtils: pluginProps.shapeUtils,
+    shapeUtils: allShapeUtils,
   })
   const editorRef = useRef<Editor | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
