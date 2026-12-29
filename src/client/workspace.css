@@ -6561,12 +6561,11 @@ button {
 }
 
 @media (max-width: 699px) {
-  .studio-canvas .tlui-style-panel,
-  .studio-canvas .tlui-main-toolbar__mobile-style-panel {
-    inset-block-start: max(58px, calc(env(safe-area-inset-top) + 54px)) !important;
-    inset-block-end: auto !important;
-    inset-inline-end: 8px !important;
+  /* The SDK mobile-style wrapper belongs in the native toolbar row.
+     Only the popover panel itself gets viewport constraints. */
+  .studio-canvas .tlui-style-panel {
     max-height: calc(100dvh - 130px) !important;
+    max-width: calc(100vw - 24px);
     overflow-y: auto;
   }
 
