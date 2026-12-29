@@ -197,7 +197,7 @@ try {
   await page.getByRole('button', { name: 'Preview' }).click()
   await capture(page, '16-file-editor-markdown-preview-1600x900.png')
 
-  await page.getByRole('button', { name: 'Edit' }).click()
+  await page.getByRole('button', { name: 'Edit', exact: true }).click()
   await page.setViewportSize({ width: 390, height: 884 })
   await capture(page, '17-file-editor-mobile-390x884.png')
   await page.getByRole('button', { name: 'Preview' }).click()
