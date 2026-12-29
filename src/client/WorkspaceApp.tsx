@@ -319,7 +319,6 @@ function AuthScreen({
       </section>
     </main>
   )
-  )
 }
 
 function AuthGate() {
@@ -1791,7 +1790,9 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
 
     window.addEventListener('keydown', handleWorkspaceKeyDown)
     return () => window.removeEventListener('keydown', handleWorkspaceKeyDown)
-  }, [createBo  const openFirstBoard = useCallback(() => {
+  }, [createBoard, dockOpen, explorerOpen])
+
+  const openFirstBoard = useCallback(() => {
     if (boards[0]) openBoard(boards[0].id)
     else createBoard()
   }, [boards, createBoard])
@@ -1899,7 +1900,6 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                   <span className="material-symbols-outlined" aria-hidden="true">dock_to_right</span>Files
                 </button>
                 <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
-                <span className="file-saved-indicator">{/* reflects editor state in its own header */}Workspace</span>
               </div>
             </header>
           )}
@@ -1953,9 +1953,6 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         {roomId && dockOpen && <WorkspaceDock roomId={roomId} username={user.username} onClose={() => setDockOpen(false)} />}
         {notice && <div className="workspace-toast" role="status">{notice}</div>}
       </div>
-    </>
-  )}</div>}
-    </div>
     </>
   )
 }
