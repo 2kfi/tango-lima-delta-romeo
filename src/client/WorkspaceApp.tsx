@@ -848,7 +848,7 @@ function BoardEditor({
   const [dropError, setDropError] = useState('')
   const [backgroundMode, setBackgroundMode] = useState<CanvasBackgroundMode>(() => readCanvasBackground(roomId))
   const [filesPanelOpen, setFilesPanelOpen] = useState(() => window.innerWidth >= 1500 && window.innerWidth / Math.max(window.innerHeight, 1) > 1.72)
-  const [inspectorOpen, setInspectorOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
+  const [inspectorOpen, setInspectorOpen] = useState(() => window.matchMedia('(min-width: 768px) and (min-height: 600px)').matches)
   const [boardMenuOpen, setBoardMenuOpen] = useState(false)
   const [activeTool, setActiveTool] = useState('select')
   const [inkMode, setInkMode] = useState<'pen' | 'marker' | 'laser'>('pen')
@@ -1306,6 +1306,14 @@ function BoardEditor({
               {[{ value: 's', label: 'S' }, { value: 'm', label: 'M' }, { value: 'l', label: 'L' }, { value: 'xl', label: 'XL' }].map((item) =>
                 <button key={item.value} type="button" className={inkSize === item.value ? 'is-active' : ''} aria-pressed={inkSize === item.value} onClick={() => chooseSize(item.value)}>{item.label}</button>
               )}
+            </div>
+          </div>
+          <div className="studio-style-control studio-mobile-paper-control">
+            <span>Canvas paper</span>
+            <div className="studio-segmented studio-paper-options" role="group" aria-label="Canvas background">
+              <button type="button" aria-label="Plain canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}>Plain</button>
+              <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}>Dots</button>
+              <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}>Grid</button>
             </div>
           </div>
           <label className="studio-cursor-toggle">
