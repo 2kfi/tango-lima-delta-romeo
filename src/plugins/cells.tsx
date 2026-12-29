@@ -1,5 +1,5 @@
 import { BaseBoxShapeUtil, HTMLContainer, T, type TLBaseShape } from 'tldraw'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import ReactMarkdown from 'react-markdown'
 import remarkGfm from 'remark-gfm'
 import type { BoardPlugin } from './types'
@@ -124,6 +124,29 @@ function highlightMarkdown(source: string): string {
   }).join('\n')
 }
 
+function CellToggleIndicator({ containerRef, activeSelector, activeKey }: { containerRef: { current: HTMLElement | null }; activeSelector: string; activeKey: string }) {
+  const [style, setStyle] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
+  useEffect(() => {
+    const container = containerRef.current
+    if (!container) return
+    const update = () => {
+      const active = container.querySelector<HTMLElement>(activeSelector)
+      if (!active) { setStyle(null); return }
+      const c = container.getBoundingClientRect()
+      const a = active.getBoundingClientRect()
+      setStyle({ x: a.left - c.left + 2, y: a.top - c.top + 2, w: Math.max(0, a.width - 4), h: Math.max(0, a.height - 4) })
+    }
+    update()
+    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
+    ro?.observe(container)
+    for (const child of Array.from(container.children)) if (child instanceof HTMLElement) ro?.observe(child)
+    window.addEventListener('resize', update)
+    return () => { ro?.disconnect(); window.removeEventListener('resize', update) }
+  }, [containerRef, activeSelector, activeKey])
+  if (!style) return null
+  return <span className="segmented-indicator is-soft" style={{ width: style.w, height: style.h, transform: `translate(${style.x}px, ${style.y}px)` }} aria-hidden="true" />
+}
+
 function CodeCard({ shape }: { shape: CodeCellShape }) {
   const lines = useMemo(() => shape.props.content.replace(/\n$/, '').split('\n'), [shape.props.content])
   const highlighted = useMemo(() => highlightCode(shape.props.content), [shape.props.content])
@@ -144,12 +167,14 @@ function MarkdownCard({ shape }: { shape: MarkdownCellShape }) {
   const [mode, setMode] = useState<'view' | 'edit'>('view')
   const lines = useMemo(() => shape.props.content.replace(/\n$/, '').split('\n'), [shape.props.content])
   const highlighted = useMemo(() => highlightMarkdown(shape.props.content), [shape.props.content])
+  const toggleRef = useRef<HTMLDivElement | null>(null)
   return (
     <CellShell
       shape={shape}
       badge="MD"
       actions={(
-        <div className="vellum-cell-toggle" role="group" aria-label="Markdown view">
+        <div className="vellum-cell-toggle" role="group" aria-label="Markdown view" ref={toggleRef}>
+          <CellToggleIndicator containerRef={toggleRef} activeSelector=".is-active" activeKey={mode} />
           <button type="button" className={mode === 'edit' ? 'is-active' : ''} aria-pressed={mode === 'edit'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setMode('edit')}>Edit</button>
           <button type="button" className={mode === 'view' ? 'is-active' : ''} aria-pressed={mode === 'view'} onPointerDown={(e) => e.stopPropagation()} onClick={() => setMode('view')}>View</button>
         </div>
