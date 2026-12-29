@@ -831,6 +831,8 @@ function BoardEditor({
   files,
   filesLoading,
   filesError,
+  activeDirectory,
+  onDirectoryChange,
   onOpenBoard,
   onOpenFile,
   onUploadFiles,
@@ -849,6 +851,8 @@ function BoardEditor({
   files: ProjectFile[]
   filesLoading: boolean
   filesError: string
+  activeDirectory: string
+  onDirectoryChange: (path: string) => void
   onOpenBoard: (id: string) => void
   onOpenFile: (path: string) => void
   onUploadFiles: (incoming: FileList | File[], directory: string) => void
@@ -1266,9 +1270,9 @@ function BoardEditor({
            <FileExplorer
              files={files}
              selectedPath={null}
-             activeDirectory=""
+             activeDirectory={activeDirectory}
              onSelect={onOpenFile}
-             onDirectoryChange={() => undefined}
+             onDirectoryChange={onDirectoryChange}
              onUpload={onUploadFiles}
              onCreateFile={onCreateFile}
              onCreateFolder={onCreateFolder}
@@ -1909,6 +1913,8 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                 files={files}
                 filesLoading={filesLoading}
                 filesError={filesError}
+                activeDirectory={activeDirectory}
+                onDirectoryChange={setActiveDirectory}
                 onOpenBoard={openBoard}
                 onOpenFile={openFile}
                 onUploadFiles={(incoming, directory) => void uploadFiles(incoming, directory)}
