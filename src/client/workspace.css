@@ -6450,3 +6450,22 @@ button {
     max-width: 220px;
   }
 }
+
+
+/* CodeMirror defaults to unwrapped preformatted lines; wrap long source lines on narrow screens. */
+@media (max-width: 699px) {
+  .file-editor-body .cm-content,
+  .file-editor-body .cm-line {
+    white-space: pre-wrap !important;
+    overflow-wrap: anywhere;
+  }
+
+  .file-editor-body .cm-content {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .file-editor-body .cm-scroller {
+    overflow-x: hidden;
+  }
+}
