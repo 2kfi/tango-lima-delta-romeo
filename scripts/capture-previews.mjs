@@ -271,7 +271,7 @@ try {
   await capture(page, '11a-canvas-mobile-native-toolbar-overflow-390x884.png')
   await page.keyboard.press('Escape')
   await clickNativeTool(page, /draw/i)
-  await page.locator('.tlui-style-panel').waitFor({ state: 'visible', timeout: 10000 })
+  await page.locator('.tlui-main-toolbar__mobile-style-panel').waitFor({ state: 'visible', timeout: 10000 })
   assert.ok(await page.locator('.tlui-main-toolbar__mobile-style-panel button').count() >= 6, 'Mobile native tldraw style panel should expose color/fill/stroke controls')
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Mobile zoom controls and preview notice')
   await capture(page, '12-canvas-mobile-native-style-panel-390x884.png')
