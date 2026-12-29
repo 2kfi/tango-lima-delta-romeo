@@ -28,6 +28,14 @@ jobs:
         with:
           node-version: 26
 
+      - name: Restore npm cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.npm
+          key: ${{ runner.os }}-node-26-npm-${{ hashFiles('package.json') }}
+          restore-keys: |
+            ${{ runner.os }}-node-26-npm-
+
       - name: Install dependencies
         run: npm install --no-audit --no-fund
 
@@ -40,13 +48,33 @@ jobs:
       - name: Validate quick-start installer syntax
         run: bash -n scripts/install.sh
 
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
       - name: Build production container
-        run: docker build --tag tldr-board:ci .
+        run: |
+          docker buildx build \
+            --load \
+            --tag tldr-board:ci \
+            --cache-from type=gha,scope=tldr-ci \
+            --cache-to type=gha,mode=max,scope=tldr-ci \
+            .
+
+      - name: Install Playwright
+        run: npm install --no-save --package-lock=false --no-audit --no-fund playwright
+
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(npx playwright --version)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore Playwright browser cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: ${{ runner.os }}-playwright-${{ steps.playwright.outputs.version }}-chromium
 
       - name: Install Chromium for visual previews
-        run: |
-          npm install --no-save --package-lock=false --no-audit --no-fund playwright
-          npx playwright install --with-deps chromium
+        run: npx playwright install --with-deps chromium
 
       - name: Capture responsive site previews
         run: node scripts/capture-previews.mjs
