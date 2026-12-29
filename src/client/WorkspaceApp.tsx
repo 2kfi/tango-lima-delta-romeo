@@ -400,9 +400,9 @@ function FileExplorer({
   }
 
   const renderLevel = (parent: string, depth: number): ReactNode => {
-    const sourceFiles = filter.trim() ? files.filter((file) => file.name.toLowerCase().includes(filter.trim().toLowerCase())) : files
-    const children = sourceFiles
-      .filter((file) => fileParent(file.path) === parent)
+    const children = filter.trim()
+      ? files.filter((file) => !file.isDirectory && file.name.toLowerCase().includes(filter.trim().toLowerCase()))
+      : files.filter((file) => fileParent(file.path) === parent)
       .sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.name.localeCompare(b.name, undefined, { numeric: true }))
 
     return children.map((file) => {
