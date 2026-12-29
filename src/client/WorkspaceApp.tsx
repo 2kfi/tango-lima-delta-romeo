@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, createShapeId, startEditingShapeWithRichText, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultDashStyle, DefaultFontStyle, DefaultSizeStyle, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, createShapeId, startEditingShapeWithRichText, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultDashStyle, DefaultFillStyle, DefaultFontStyle, DefaultSizeStyle, GeoShapeGeoStyle, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -750,6 +750,44 @@ function FileEditor({
 
 type WorkshopTemplateId = 'brainstorm' | 'retrospective' | 'sprint'
 
+const INK_PALETTE = [
+  { value: 'black', label: 'Black' },
+  { value: 'grey', label: 'Grey' },
+  { value: 'light-violet', label: 'Light violet' },
+  { value: 'violet', label: 'Violet' },
+  { value: 'blue', label: 'Blue' },
+  { value: 'light-blue', label: 'Light blue' },
+  { value: 'yellow', label: 'Yellow' },
+  { value: 'orange', label: 'Orange' },
+  { value: 'green', label: 'Green' },
+  { value: 'light-green', label: 'Light green' },
+  { value: 'light-red', label: 'Light red' },
+  { value: 'red', label: 'Red' },
+] as const
+
+const GEO_SHAPE_OPTIONS = [
+  { value: 'rectangle', label: 'Rectangle', icon: 'rectangle' },
+  { value: 'ellipse', label: 'Ellipse', icon: 'circle' },
+  { value: 'triangle', label: 'Triangle', icon: 'change_history' },
+  { value: 'diamond', label: 'Diamond', icon: 'diamond' },
+  { value: 'pentagon', label: 'Pentagon', icon: 'pentagon' },
+  { value: 'hexagon', label: 'Hexagon', icon: 'hexagon' },
+  { value: 'octagon', label: 'Octagon', icon: 'octagon' },
+  { value: 'star', label: 'Star', icon: 'star' },
+  { value: 'rhombus', label: 'Rhombus', icon: 'rhombus' },
+  { value: 'rhombus-2', label: 'Slanted rhombus', icon: 'rhombus' },
+  { value: 'oval', label: 'Oval', icon: 'stadium' },
+  { value: 'trapezoid', label: 'Trapezoid', icon: 'crop_16_9' },
+  { value: 'arrow-up', label: 'Up arrow', icon: 'north' },
+  { value: 'arrow-down', label: 'Down arrow', icon: 'south' },
+  { value: 'arrow-left', label: 'Left arrow', icon: 'west' },
+  { value: 'arrow-right', label: 'Right arrow', icon: 'east' },
+  { value: 'cloud', label: 'Cloud', icon: 'cloud' },
+  { value: 'heart', label: 'Heart', icon: 'favorite' },
+  { value: 'x-box', label: 'X box', icon: 'close' },
+  { value: 'check-box', label: 'Check box', icon: 'check_box' },
+] as const
+
 const WORKSHOP_TEMPLATES: Record<WorkshopTemplateId, {
   sections: Array<{ name: string; color: 'blue' | 'green' | 'orange'; prompts: Array<{ text: string; color: 'yellow' | 'blue' | 'green' | 'orange' }> }>
 }> = {
@@ -774,6 +812,72 @@ const WORKSHOP_TEMPLATES: Record<WorkshopTemplateId, {
       { name: 'Risks & questions', color: 'orange', prompts: [{ text: 'What could block us?', color: 'orange' }, { text: 'What do we need to decide?', color: 'yellow' }] },
     ],
   },
+}
+
+function StudioSelectionActions({ onChat }: { onChat: () => void }) {
+  const editor = useEditor()
+  const selectedIds = useValue('studio selection ids', () => editor.getSelectedShapeIds(), [editor])
+  const allLocked = useValue('studio selection locked state', () => {
+    const shapes = editor.getSelectedShapes()
+    return shapes.length > 0 && shapes.every((shape) => shape.isLocked)
+  }, [editor])
+  const [moreOpen, setMoreOpen] = useState(false)
+
+  useEffect(() => {
+    if (selectedIds.length === 0) setMoreOpen(false)
+  }, [selectedIds.length])
+
+  useEffect(() => {
+    if (!moreOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreOpen(false)
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    return () => document.removeEventListener('keydown', closeOnEscape)
+  }, [moreOpen])
+
+  if (selectedIds.length === 0) return null
+
+  const closeMore = () => setMoreOpen(false)
+
+  return (
+    <div className="studio-selection-actions" role="toolbar" aria-label="Selection actions">
+      <button type="button" aria-label="Undo" title="Undo" onClick={() => editor.undo()}>
+        <span className="material-symbols-outlined" aria-hidden="true">undo</span>
+      </button>
+      <button type="button" aria-label="Redo" title="Redo" onClick={() => editor.redo()}>
+        <span className="material-symbols-outlined" aria-hidden="true">redo</span>
+      </button>
+      <span className="studio-selection-divider" />
+      <button type="button" aria-label="Delete selected shapes" title="Delete" onClick={() => editor.deleteShapes(selectedIds)}>
+        <span className="material-symbols-outlined" aria-hidden="true">delete</span>
+      </button>
+      <button type="button" aria-label="Duplicate selected shapes" title="Duplicate" onClick={() => editor.duplicateShapes(selectedIds, { x: 24, y: 24 })}>
+        <span className="material-symbols-outlined" aria-hidden="true">content_copy</span>
+      </button>
+      <button type="button" aria-label="Open team chat" title="Discuss in team chat" onClick={onChat}>
+        <span className="material-symbols-outlined" aria-hidden="true">chat_bubble_outline</span>
+      </button>
+      <div className="studio-selection-more-anchor">
+        <button type="button" aria-label="More selection actions" title="More actions" aria-expanded={moreOpen} aria-controls="studio-selection-more-menu" onClick={() => setMoreOpen((value) => !value)}>
+          <span className="material-symbols-outlined" aria-hidden="true">more_vert</span>
+        </button>
+        {moreOpen && (
+          <div id="studio-selection-more-menu" className="studio-selection-more-menu" role="menu" aria-label="More selection actions">
+            <button type="button" role="menuitem" onClick={() => { editor.bringToFront(selectedIds); closeMore() }}>
+              <span className="material-symbols-outlined" aria-hidden="true">flip_to_front</span>Bring to front
+            </button>
+            <button type="button" role="menuitem" onClick={() => { editor.sendToBack(selectedIds); closeMore() }}>
+              <span className="material-symbols-outlined" aria-hidden="true">flip_to_back</span>Send to back
+            </button>
+            <button type="button" role="menuitem" onClick={() => { editor.toggleLock(selectedIds); closeMore() }}>
+              <span className="material-symbols-outlined" aria-hidden="true">{allLocked ? 'lock_open' : 'lock'}</span>{allLocked ? 'Unlock selection' : 'Lock selection'}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
 }
 
 function StudioZoomControls() {
@@ -839,6 +943,8 @@ function BoardEditor({
   const stageRef = useRef<HTMLDivElement | null>(null)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [timerOpen, setTimerOpen] = useState(false)
+  const [moreToolsOpen, setMoreToolsOpen] = useState(false)
+  const toolsMenuRef = useRef<HTMLDivElement | null>(null)
   const [timerMinutes, setTimerMinutes] = useState(5)
   const [timerRemaining, setTimerRemaining] = useState(5 * 60)
   const [timerRunning, setTimerRunning] = useState(false)
@@ -854,6 +960,9 @@ function BoardEditor({
   const [inkMode, setInkMode] = useState<'pen' | 'marker' | 'laser'>('pen')
   const [inkColor, setInkColor] = useState('green')
   const [inkDash, setInkDash] = useState('solid')
+  const [inkFill, setInkFill] = useState('none')
+  const [inkOpacity, setInkOpacity] = useState(100)
+  const [activeGeoShape, setActiveGeoShape] = useState('rectangle')
   const [inkSize, setInkSize] = useState('m')
   const [inkFont, setInkFont] = useState('draw')
   const [cursorsVisible, setCursorsVisible] = useState(true)
@@ -870,7 +979,10 @@ function BoardEditor({
     editorRef.current = editor
     mountPlugins(editor)
     editor.setStyleForNextShapes(DefaultColorStyle, 'green')
+    editor.setStyleForNextShapes(DefaultFillStyle, 'none')
+    editor.setStyleForNextShapes(GeoShapeGeoStyle, 'rectangle')
     editor.setStyleForNextShapes(DefaultFontStyle, 'draw')
+    editor.setOpacityForNextShapes(1)
   }, [])
 
   const selectTool = useCallback((tool: string) => {
@@ -896,6 +1008,28 @@ function BoardEditor({
     setInkDash(value)
     applyStyle(DefaultDashStyle, value)
   }, [applyStyle])
+
+  const chooseFill = useCallback((value: string) => {
+    setInkFill(value)
+    applyStyle(DefaultFillStyle, value)
+  }, [applyStyle])
+
+  const chooseOpacity = useCallback((value: number) => {
+    const opacity = Math.min(100, Math.max(0, value))
+    setInkOpacity(opacity)
+    const editor = editorRef.current
+    if (!editor) return
+    editor.run(() => {
+      editor.setOpacityForSelectedShapes(opacity / 100)
+      editor.setOpacityForNextShapes(opacity / 100)
+    })
+  }, [])
+
+  const chooseGeoShape = useCallback((value: string) => {
+    setActiveGeoShape(value)
+    applyStyle(GeoShapeGeoStyle, value)
+    selectTool('geo')
+  }, [applyStyle, selectTool])
 
   const chooseSize = useCallback((value: string) => {
     setInkSize(value)
@@ -1051,6 +1185,24 @@ function BoardEditor({
 
   const formattedTimer = String(Math.floor(timerRemaining / 60)).padStart(2, '0') + ':' + String(timerRemaining % 60).padStart(2, '0')
 
+  useEffect(() => {
+    if (!moreToolsOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setMoreToolsOpen(false)
+    }
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (toolsMenuRef.current && !toolsMenuRef.current.contains(event.target as Node)) {
+        setMoreToolsOpen(false)
+      }
+    }
+    document.addEventListener('keydown', closeOnEscape)
+    document.addEventListener('pointerdown', closeOnOutsidePress)
+    return () => {
+      document.removeEventListener('keydown', closeOnEscape)
+      document.removeEventListener('pointerdown', closeOnOutsidePress)
+    }
+  }, [moreToolsOpen])
+
   const handleCanvasDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
     const localFiles = Array.from(event.dataTransfer.files)
     const path = event.dataTransfer.getData(FILE_DRAG_TYPE)
@@ -1161,6 +1313,7 @@ function BoardEditor({
       <CanvasBackgroundContext.Provider value={backgroundMode}>
         <Tldraw {...pluginProps} components={editorComponents} store={store} onMount={onMount} licenseKey={licenseKey || undefined} hideUi>
           <StudioZoomControls />
+          <StudioSelectionActions onChat={onToggleChat} />
         </Tldraw>
       </CanvasBackgroundContext.Provider>
       {keylessDevelopmentMode && <div className="canvas-license-note" role="status">Local preview · production deployments require a valid tldraw license key.</div>}
@@ -1253,7 +1406,7 @@ function BoardEditor({
         <button type="button" className={activeTool === 'hand' ? 'is-active' : ''} aria-label="Pan tool" title="Pan" onClick={() => selectTool('hand')}><span className="material-symbols-outlined" aria-hidden="true">pan_tool</span></button>
         <span className="studio-tool-divider" />
         <button type="button" className={activeTool === 'draw' ? 'is-active' : ''} aria-label="Draw tool" title="Draw" onClick={() => chooseInkMode('pen')}><span className="material-symbols-outlined" aria-hidden="true">draw</span></button>
-        <button type="button" className={activeTool === 'geo' ? 'is-active' : ''} aria-label="Shapes tool" title="Shapes" onClick={() => selectTool('geo')}><span className="material-symbols-outlined" aria-hidden="true">category</span></button>
+        <button type="button" className={activeTool === 'geo' ? 'is-active' : ''} aria-label="Shapes tool" title="Shapes" onClick={() => { chooseGeoShape(activeGeoShape); setMoreToolsOpen(false) }}><span className="material-symbols-outlined" aria-hidden="true">category</span></button>
         <button type="button" className={activeTool === 'note' ? 'is-active' : ''} aria-label="Sticky note tool" title="Sticky note" onClick={() => { selectTool('note'); addStickyNote() }}><span className="material-symbols-outlined" aria-hidden="true">sticky_note_2</span></button>
         <button type="button" className={activeTool === 'text' ? 'is-active' : ''} aria-label="Text tool" title="Text" onClick={() => selectTool('text')}><span className="material-symbols-outlined" aria-hidden="true">title</span></button>
         <button type="button" className={activeTool === 'arrow' ? 'is-active' : ''} aria-label="Arrow tool" title="Arrow" onClick={() => selectTool('arrow')}><span className="material-symbols-outlined" aria-hidden="true">north_east</span></button>
@@ -1261,7 +1414,57 @@ function BoardEditor({
         <button type="button" className={activeTool === 'asset' ? 'is-active' : ''} aria-label="Image tool" title="Insert image" onClick={() => selectTool('asset')}><span className="material-symbols-outlined" aria-hidden="true">image</span></button>
         <button type="button" className={activeTool === 'eraser' ? 'is-active' : ''} aria-label="Eraser tool" title="Eraser" onClick={() => selectTool('eraser')}><span className="material-symbols-outlined" aria-hidden="true">ink_eraser</span></button>
         <button type="button" className="studio-mobile-files-button" aria-label="Open project files" onClick={() => setFilesPanelOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">folder_open</span></button>
-        <button type="button" className="studio-mobile-style-button" aria-label="Toggle Pen and Style" onClick={() => setInspectorOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">tune</span></button>
+        <button type="button" className="studio-mobile-style-button" aria-label="Toggle Pen and Style" aria-pressed={inspectorOpen} onClick={() => setInspectorOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">tune</span></button>
+        <div className="studio-tool-overflow-anchor" ref={toolsMenuRef}>
+          <button
+            type="button"
+            className={'studio-tool-overflow-toggle' + (moreToolsOpen ? ' is-active' : '')}
+            aria-label="More tools"
+            aria-expanded={moreToolsOpen}
+            aria-controls="studio-tool-overflow-menu"
+            title="More tools"
+            onClick={() => setMoreToolsOpen((value) => !value)}
+          >
+            <span className="material-symbols-outlined" aria-hidden="true">expand_less</span>
+          </button>
+          {moreToolsOpen && (
+            <div id="studio-tool-overflow-menu" className="studio-tool-overflow-menu" role="menu" aria-label="More canvas tools">
+              <div className="studio-tool-menu-section">
+                <p>DRAWING TOOLS</p>
+                <div className="studio-extra-tool-list">
+                  <button type="button" role="menuitem" onClick={() => { selectTool('line'); setMoreToolsOpen(false) }}>
+                    <span className="material-symbols-outlined" aria-hidden="true">horizontal_rule</span>Line
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { selectTool('highlight'); setMoreToolsOpen(false) }}>
+                    <span className="material-symbols-outlined" aria-hidden="true">ink_highlighter</span>Highlight
+                  </button>
+                  <button type="button" role="menuitem" onClick={() => { chooseInkMode('laser'); setMoreToolsOpen(false) }}>
+                    <span className="material-symbols-outlined" aria-hidden="true">laser_pointer</span>Laser pointer
+                  </button>
+                </div>
+              </div>
+              <div className="studio-tool-menu-section">
+                <p>SHAPES</p>
+                <div className="studio-geo-tool-grid">
+                  {GEO_SHAPE_OPTIONS.map((shape) => (
+                    <button
+                      key={shape.value}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={activeGeoShape === shape.value}
+                      aria-label={shape.label + ' shape'}
+                      title={shape.label}
+                      className={activeGeoShape === shape.value ? 'is-selected' : ''}
+                      onClick={() => { chooseGeoShape(shape.value); setMoreToolsOpen(false) }}
+                    >
+                      <span className="material-symbols-outlined" aria-hidden="true">{shape.icon}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
       </nav>
 
       {inspectorOpen && (
@@ -1276,21 +1479,53 @@ function BoardEditor({
             <button type="button" className={inkMode === 'laser' ? 'is-active' : ''} aria-pressed={inkMode === 'laser'} onClick={() => chooseInkMode('laser')}>Laser</button>
           </div>
           <div className="studio-color-swatches" role="group" aria-label="Ink color">
-            {[
-              { value: 'green', label: 'Botanical pine' },
-              { value: 'black', label: 'Ink black' },
-              { value: 'grey', label: 'Slate grey' },
-              { value: 'red', label: 'Terracotta' },
-            ].map((color) => (
-              <button key={color.value} type="button" className={'studio-color-swatch swatch-' + color.value + (inkColor === color.value ? ' is-selected' : '')} aria-label={color.label} aria-pressed={inkColor === color.value} onClick={() => chooseColor(color.value)} />
+            {INK_PALETTE.map((color) => (
+              <button
+                key={color.value}
+                type="button"
+                className={'studio-color-swatch swatch-' + color.value + (inkColor === color.value ? ' is-selected' : '')}
+                aria-label={color.label}
+                title={color.label}
+                aria-pressed={inkColor === color.value}
+                onClick={() => chooseColor(color.value)}
+              />
             ))}
+          </div>
+          <label className="studio-opacity-control">
+            <span>Opacity</span>
+            <input
+              type="range"
+              min="0"
+              max="100"
+              step="5"
+              value={inkOpacity}
+              aria-label="Shape opacity"
+              onChange={(event) => chooseOpacity(Number(event.target.value))}
+            />
+            <output>{inkOpacity}%</output>
+          </label>
+          <div className="studio-style-control">
+            <span>Fill</span>
+            <div className="studio-segmented studio-fill-options" role="group" aria-label="Shape fill">
+              {[
+                { value: 'none', label: 'No fill', icon: 'fill_none' },
+                { value: 'semi', label: 'Semi fill', icon: 'fill_semi' },
+                { value: 'solid', label: 'Solid fill', icon: 'fill_solid' },
+                { value: 'pattern', label: 'Pattern fill', icon: 'fill_pattern' },
+              ].map((fill) => (
+                <button key={fill.value} type="button" className={inkFill === fill.value ? 'is-active' : ''} aria-label={fill.label} aria-pressed={inkFill === fill.value} onClick={() => chooseFill(fill.value)}>
+                  <span className={'studio-fill-icon is-' + fill.value} aria-hidden="true" />
+                </button>
+              ))}
+            </div>
           </div>
           <div className="studio-style-control">
             <span>Stroke</span>
             <div className="studio-segmented studio-stroke-options" role="group" aria-label="Stroke pattern">
-              <button type="button" className={inkDash === 'solid' ? 'is-active' : ''} aria-label="Solid stroke" aria-pressed={inkDash === 'solid'} onClick={() => chooseDash('solid')}>━━</button>
-              <button type="button" className={inkDash === 'dashed' ? 'is-active' : ''} aria-label="Dashed stroke" aria-pressed={inkDash === 'dashed'} onClick={() => chooseDash('dashed')}>┅┅</button>
-              <button type="button" className={inkDash === 'dotted' ? 'is-active' : ''} aria-label="Dotted stroke" aria-pressed={inkDash === 'dotted'} onClick={() => chooseDash('dotted')}>····</button>
+              <button type="button" className={inkDash === 'solid' ? 'is-active' : ''} aria-label="Solid stroke" aria-pressed={inkDash === 'solid'} onClick={() => chooseDash('solid')}><span className="studio-stroke-preview is-solid" aria-hidden="true" /></button>
+              <button type="button" className={inkDash === 'dashed' ? 'is-active' : ''} aria-label="Dashed stroke" aria-pressed={inkDash === 'dashed'} onClick={() => chooseDash('dashed')}><span className="studio-stroke-preview is-dashed" aria-hidden="true" /></button>
+              <button type="button" className={inkDash === 'dotted' ? 'is-active' : ''} aria-label="Dotted stroke" aria-pressed={inkDash === 'dotted'} onClick={() => chooseDash('dotted')}><span className="studio-stroke-preview is-dotted" aria-hidden="true" /></button>
+              <button type="button" className={inkDash === 'none' ? 'is-active' : ''} aria-label="No stroke" aria-pressed={inkDash === 'none'} onClick={() => chooseDash('none')}><span className="studio-stroke-preview is-none" aria-hidden="true" /></button>
             </div>
           </div>
           <div className="studio-style-control">
