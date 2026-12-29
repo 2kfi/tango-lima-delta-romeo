@@ -3583,9 +3583,7 @@ button {
 }
 
 /* Dashboard */
-.is-dashboard .workspace-sidebar,
-.is-dashboard .workspace-dock,
-.is-dashboard .workspace-dock-backdrop {
+.is-dashboard .workspace-sidebar {
   display: none !important;
 }
 
@@ -6256,5 +6254,54 @@ button {
   .dashboard-board-card,
   .workspace-primary-button {
     border: 1px solid ButtonText;
+  }
+}
+
+
+.dashboard-chat-button,
+.file-chat-button {
+  display: inline-flex;
+  min-height: 40px;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #d7ddd5;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #536154;
+  font-size: 11px;
+}
+
+.dashboard-chat-button .material-symbols-outlined,
+.file-chat-button .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.dashboard-chat-button[aria-pressed="true"],
+.file-chat-button[aria-pressed="true"] {
+  border-color: #aebdaf;
+  background: #eef2ed;
+  color: var(--vellum-primary);
+}
+
+@media (max-width: 699px) {
+  .dashboard-chat-button {
+    min-width: 38px;
+    padding-inline: 8px;
+    justify-content: center;
+  }
+
+  .dashboard-chat-button > span:last-child {
+    display: none;
+  }
+
+  .file-chat-button {
+    min-height: 34px;
+    padding-inline: 7px;
+    font-size: 9px;
+  }
+
+  .is-dashboard .workspace-dock,
+  .is-file-view .workspace-dock {
+    z-index: 1400;
   }
 }
