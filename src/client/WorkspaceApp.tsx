@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, createShapeId, startEditingShapeWithRichText, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultFontStyle, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, createShapeId, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultFontStyle, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -927,30 +927,6 @@ function BoardEditor({
       : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
     return editor.screenToPage(screenPoint)
   }, [])
-
-  const addStickyNote = useCallback(() => {
-    const editor = editorRef.current
-    if (!editor) return
-    const point = getCanvasCenter(editor)
-    const noteId = createShapeId()
-    editor.createShape({
-      id: noteId,
-      type: 'note',
-      x: point.x - 100,
-      y: point.y - 90,
-      props: {
-        color: 'yellow',
-        labelColor: 'black',
-        richText: toRichText('Add your idea…'),
-        size: 'm',
-        font: 'draw',
-        align: 'middle',
-        verticalAlign: 'middle',
-      },
-    })
-    editor.select(noteId)
-    startEditingShapeWithRichText(editor, noteId)
-  }, [getCanvasCenter])
 
   const addSectionFrame = useCallback(() => {
     const editor = editorRef.current
