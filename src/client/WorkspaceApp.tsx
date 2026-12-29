@@ -1173,7 +1173,7 @@ function BoardEditor({
       </header>
 
       <div className="studio-mobile-background-switch studio-background-switch" role="group" aria-label="Canvas background">
-        <button type="button" aria-label="Blank canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}><span className="material-symbols-outlined" aria-hidden="true">check_box_outline_blank</span></button>
+        <button type="button" aria-label="Plain canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}><span className="material-symbols-outlined" aria-hidden="true">check_box_outline_blank</span></button>
         <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}><span className="material-symbols-outlined" aria-hidden="true">grain</span></button>
         <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}><span className="material-symbols-outlined" aria-hidden="true">grid_on</span></button>
       </div>
