@@ -268,7 +268,7 @@ function AuthScreen({
             </>
           )}
           <label htmlFor="auth-username">{isSetup || isRegister ? 'Username' : 'Workspace username'}</label>
-          <input id="auth-username" autoComplete="username" placeholder="Username" minLength={3} maxLength={32} pattern="[a-zA-Z0-9_.-]{3,32}" required value={username} onChange={(event) => setUsername(event.target.value)} />
+          <input id="auth-username" autoComplete="username" placeholder="Username" minLength={3} maxLength={32} pattern={'[a-zA-Z0-9_.\\-]{3,32}'} required value={username} onChange={(event) => setUsername(event.target.value)} />
           <label htmlFor="auth-password">Password</label>
           <div className="password-field">
             <input id="auth-password" type={showPassword ? 'text' : 'password'} placeholder="Enter your password" autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'} minLength={isSetup || isRegister ? 12 : 1} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
@@ -861,9 +861,11 @@ function BoardEditor({
   onCopyLink: () => void
   onInsertFileReady: (handler: BoardFileInsertHandler | null) => void
 }) {
+  const pluginProps = useMemo(() => getPluginProps(), [])
   const store = useSync({
     uri: window.location.origin + '/connect/' + roomId,
     assets: multiplayerAssets,
+    shapeUtils: pluginProps.shapeUtils,
   })
   const editorRef = useRef<Editor | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
@@ -893,7 +895,6 @@ function BoardEditor({
   usePopoverDismissal(popoverRefs, templatesOpen, closePopovers)
   usePopoverDismissal(popoverRefs, timerOpen, closePopovers)
   const [studioMode, setStudioMode] = useState<'contribute' | 'create' | 'present'>('create')
-  const pluginProps = useMemo(() => getPluginProps(), [])
   const editorComponents = useMemo(
     () => ({
       ...(pluginProps.components ?? {}),
@@ -1142,6 +1143,21 @@ function BoardEditor({
   }, [insertProjectFile])
 
   useEffect(() => {
+    const clearDrop = () => setDropActive(false)
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') clearDrop()
+    }
+    window.addEventListener('dragend', clearDrop)
+    window.addEventListener('drop', clearDrop, true)
+    window.addEventListener('keydown', onKeyDown)
+    return () => {
+      window.removeEventListener('dragend', clearDrop)
+      window.removeEventListener('drop', clearDrop, true)
+      window.removeEventListener('keydown', onKeyDown)
+    }
+  }, [])
+
+  useEffect(() => {
     onInsertFileReady((path) => { void addProjectFileToCanvas(path) })
     return () => onInsertFileReady(null)
   }, [addProjectFileToCanvas, onInsertFileReady])
@@ -1167,7 +1183,8 @@ function BoardEditor({
         }
       }}
       onDragLeave={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setDropActive(false)
+        const next = event.relatedTarget as Node | null
+        if (!next || !event.currentTarget.contains(next)) setDropActive(false)
       }}
       onDrop={handleCanvasDrop}
     >
