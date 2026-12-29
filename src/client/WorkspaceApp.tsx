@@ -800,12 +800,54 @@ const WORKSHOP_TEMPLATES: Record<WorkshopTemplateId, {
   },
 }
 
+function StudioZoomControls() {
+  const editor = useEditor()
+  const zoom = useValue('studio zoom level', () => editor.getCamera().z, [editor])
+  return (
+    <div className="studio-zoom-control" role="toolbar" aria-label="Canvas zoom">
+      <button type="button" aria-label="Zoom out" onClick={() => editor.zoomOut()}><span className="material-symbols-outlined" aria-hidden="true">remove</span></button>
+      <output>{Math.round(zoom * 100)}%</output>
+      <button type="button" aria-label="Zoom in" onClick={() => editor.zoomIn()}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
+      <span className="studio-control-divider" />
+      <button type="button" aria-label="Fit board to view" onClick={() => editor.zoomToFit({ animation: { duration: 220 } })}><span className="material-symbols-outlined" aria-hidden="true">fit_screen</span></button>
+    </div>
+  )
+}
+
 function BoardEditor({
   roomId,
+  username,
+  boards,
+  files,
+  filesLoading,
+  filesError,
+  onOpenBoard,
+  onOpenFile,
+  onUploadFiles,
+  onCreateFile,
+  onCreateFolder,
+  onDeleteFile,
+  onAddFileToBoard,
+  chatOpen,
+  onToggleChat,
   onCopyLink,
   onInsertFileReady,
 }: {
   roomId: string
+  username: string
+  boards: SavedBoard[]
+  files: ProjectFile[]
+  filesLoading: boolean
+  filesError: string
+  onOpenBoard: (id: string) => void
+  onOpenFile: (path: string) => void
+  onUploadFiles: (incoming: FileList | File[], directory: string) => void
+  onCreateFile: () => void
+  onCreateFolder: () => void
+  onDeleteFile: (path: string) => void
+  onAddFileToBoard: (path: string) => void
+  chatOpen: boolean
+  onToggleChat: () => void
   onCopyLink: () => void
   onInsertFileReady: (handler: BoardFileInsertHandler | null) => void
 }) {
@@ -825,21 +867,80 @@ function BoardEditor({
   const [dropActive, setDropActive] = useState(false)
   const [dropError, setDropError] = useState('')
   const [backgroundMode, setBackgroundMode] = useState<CanvasBackgroundMode>(() => readCanvasBackground(roomId))
+  const [filesPanelOpen, setFilesPanelOpen] = useState(() => window.innerWidth >= 1500 && window.innerWidth / Math.max(window.innerHeight, 1) > 1.72)
+  const [inspectorOpen, setInspectorOpen] = useState(() => window.matchMedia('(min-width: 768px)').matches)
+  const [boardMenuOpen, setBoardMenuOpen] = useState(false)
+  const [activeTool, setActiveTool] = useState('select')
+  const [inkMode, setInkMode] = useState<'pen' | 'marker' | 'laser'>('pen')
+  const [inkColor, setInkColor] = useState('green')
+  const [inkDash, setInkDash] = useState('solid')
+  const [inkSize, setInkSize] = useState('m')
+  const [inkFont, setInkFont] = useState('draw')
+  const [cursorsVisible, setCursorsVisible] = useState(true)
+  const [studioMode, setStudioMode] = useState<'contribute' | 'create' | 'present'>('create')
   const pluginProps = useMemo(() => getPluginProps(), [])
   const editorComponents = useMemo(
     () => ({ ...(pluginProps.components ?? {}), Background: CanvasBackground, Grid: null }),
     [pluginProps]
   )
+  const currentBoard = boards.find((board) => board.id === roomId)
+  const boardTitle = currentBoard?.name ?? ('Board ' + roomId.slice(0, 6))
+
   const onMount = useCallback((editor: Editor) => {
     editorRef.current = editor
     mountPlugins(editor)
+    editor.setStyleForNextShapes(DefaultColorStyle, 'green')
+    editor.setStyleForNextShapes(DefaultFontStyle, 'draw')
   }, [])
+
+  const selectTool = useCallback((tool: string) => {
+    setActiveTool(tool)
+    editorRef.current?.setCurrentTool(tool)
+  }, [])
+
+  const applyStyle = useCallback((style: unknown, value: string) => {
+    const editor = editorRef.current
+    if (!editor) return
+    editor.run(() => {
+      editor.setStyleForSelectedShapes(style as never, value as never)
+      editor.setStyleForNextShapes(style as never, value as never)
+    })
+  }, [])
+
+  const chooseColor = useCallback((value: string) => {
+    setInkColor(value)
+    applyStyle(DefaultColorStyle, value)
+  }, [applyStyle])
+
+  const chooseDash = useCallback((value: string) => {
+    setInkDash(value)
+    applyStyle(DefaultDashStyle, value)
+  }, [applyStyle])
+
+  const chooseSize = useCallback((value: string) => {
+    setInkSize(value)
+    applyStyle(DefaultSizeStyle, value)
+  }, [applyStyle])
+
+  const chooseFont = useCallback((value: string) => {
+    setInkFont(value)
+    applyStyle(DefaultFontStyle, value)
+  }, [applyStyle])
+
+  const chooseInkMode = useCallback((mode: 'pen' | 'marker' | 'laser') => {
+    setInkMode(mode)
+    if (mode === 'laser') {
+      selectTool('laser')
+      return
+    }
+    selectTool('draw')
+    chooseSize(mode === 'marker' ? 'l' : 'm')
+    chooseDash('solid')
+  }, [chooseDash, chooseSize, selectTool])
 
   useEffect(() => {
     if (!timerRunning) return
-    const interval = window.setInterval(() => {
-      setTimerRemaining((current) => Math.max(0, current - 1))
-    }, 1000)
+    const interval = window.setInterval(() => setTimerRemaining((current) => Math.max(0, current - 1)), 1000)
     return () => window.clearInterval(interval)
   }, [timerRunning])
 
@@ -851,7 +952,7 @@ function BoardEditor({
     try {
       window.localStorage.setItem(CANVAS_BACKGROUND_STORAGE_KEY + roomId, backgroundMode)
     } catch {
-      // The setting still applies for this open board if storage is unavailable.
+      // Keep the active board preference even when storage is unavailable.
     }
   }, [backgroundMode, roomId])
 
@@ -914,7 +1015,7 @@ function BoardEditor({
       type: 'frame',
       x: point.x - 360,
       y: point.y - 220,
-      props: { w: 720, h: 440, name: 'New section', color: 'blue' },
+      props: { w: 720, h: 440, name: 'New section', color: 'green' },
     })
     editor.select(frameId)
   }, [getCanvasCenter])
@@ -930,7 +1031,6 @@ function BoardEditor({
     const totalWidth = template.sections.length * frameWidth + (template.sections.length - 1) * frameGap
     const startX = point.x - totalWidth / 2
     const startY = point.y - frameHeight / 2
-
     template.sections.forEach((section, index) => {
       const frameId = createShapeId()
       editor.createShape({
@@ -940,7 +1040,6 @@ function BoardEditor({
         y: startY,
         props: { w: frameWidth, h: frameHeight, name: section.name, color: section.color },
       })
-
       section.prompts.forEach((prompt, promptIndex) => {
         editor.createShape({
           id: createShapeId(),
@@ -960,7 +1059,6 @@ function BoardEditor({
         })
       })
     })
-
     setTemplatesOpen(false)
     editor.zoomToFit({ animation: { duration: 240 } })
   }, [getCanvasCenter])
@@ -971,8 +1069,7 @@ function BoardEditor({
     setTimerRunning(false)
   }, [])
 
-  const formattedTimer = String(Math.floor(timerRemaining / 60)).padStart(2, '0') + ':' +
-    String(timerRemaining % 60).padStart(2, '0')
+  const formattedTimer = String(Math.floor(timerRemaining / 60)).padStart(2, '0') + ':' + String(timerRemaining % 60).padStart(2, '0')
 
   const handleCanvasDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
     const localFiles = Array.from(event.dataTransfer.files)
@@ -998,23 +1095,20 @@ function BoardEditor({
     const editor = editorRef.current
     if (!editor) return
     const dropPoint = editor.screenToPage({ x: event.clientX, y: event.clientY })
-
     void (async () => {
       try {
         const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
         if (!response.ok) throw new Error('Unable to load the project file.')
         const blob = await response.blob()
         const fileName = path.split('/').at(-1) ?? 'project-file'
-        const point = dropPoint
         const extension = fileExtension(path)
         if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov'].includes(extension)) {
           const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
-          await editor.putExternalContent({ type: 'files', files: [file], point })
+          await editor.putExternalContent({ type: 'files', files: [file], point: dropPoint })
         } else if (isTextFile(path)) {
-          const text = await blob.text()
-          await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + text, point })
+          await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + await blob.text(), point: dropPoint })
         } else {
-          await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point })
+          await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point: dropPoint })
         }
         setDropError('')
       } catch (cause) {
@@ -1022,19 +1116,18 @@ function BoardEditor({
       }
     })()
   }, [])
+
   const addProjectFileToCanvas = useCallback(async (path: string) => {
     const editor = editorRef.current
     if (!editor) {
       setDropError('The board is still starting. Try again in a moment.')
       return
     }
-
     const bounds = stageRef.current?.getBoundingClientRect()
     const screenPoint = bounds
       ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
       : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
     const point = editor.screenToPage(screenPoint)
-
     try {
       const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
       if (!response.ok) throw new Error('Unable to load the project file.')
@@ -1045,8 +1138,7 @@ function BoardEditor({
         const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
         await editor.putExternalContent({ type: 'files', files: [file], point })
       } else if (isTextFile(path)) {
-        const text = await blob.text()
-        await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + text, point })
+        await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + await blob.text(), point })
       } else {
         await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point })
       }
@@ -1061,25 +1153,19 @@ function BoardEditor({
     return () => onInsertFileReady(null)
   }, [addProjectFileToCanvas, onInsertFileReady])
 
-
   if (licenseKey === null) return <div className="canvas-loading">Starting your board…</div>
   if (configFailed && import.meta.env.PROD) {
     return <div className="canvas-state"><h2>Server configuration unavailable</h2><p>Check that the Node server is running, then reload this page.</p></div>
   }
-  // Match tldraw's own development-mode detection: HTTP origins are treated
-  // as development (including private LAN URLs); HTTPS requires a key unless
-  // the browser is using a loopback hostname.
-  const keylessDevelopmentMode =
-    !licenseKey &&
-    isTldrawDevelopmentContext(window.location.protocol, window.location.hostname)
+  const keylessDevelopmentMode = !licenseKey && isTldrawDevelopmentContext(window.location.protocol, window.location.hostname)
   if (!licenseKey && import.meta.env.PROD && !keylessDevelopmentMode) {
-    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Production use over HTTPS on this hostname requires a valid tldraw license key. Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the tldraw license information</a></div>
+    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Production use over HTTPS on this hostname requires a valid tldraw license key. Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the official tldraw license information</a></div>
   }
 
   return (
     <div
       ref={stageRef}
-      className={'canvas-stage' + (dropActive ? ' is-file-drop-active' : '')}
+      className={'canvas-stage studio-canvas' + (dropActive ? ' is-file-drop-active' : '') + (filesPanelOpen ? ' has-files-panel' : '') + (!cursorsVisible ? ' hide-cursors' : '')}
       onDragOver={(event) => {
         if (Array.from(event.dataTransfer.types).some((type) => type === FILE_DRAG_TYPE || type === 'Files')) {
           event.preventDefault()
@@ -1092,92 +1178,189 @@ function BoardEditor({
       }}
       onDrop={handleCanvasDrop}
     >
-      {keylessDevelopmentMode && (
-        <div className="canvas-license-note" role="status">
-          Local preview · production deployments require a valid tldraw license key.
-        </div>
-      )}
       <CanvasBackgroundContext.Provider value={backgroundMode}>
-        <Tldraw
-          {...pluginProps}
-          components={editorComponents}
-          store={store}
-          onMount={onMount}
-          licenseKey={licenseKey || undefined}
-        />
+        <Tldraw {...pluginProps} components={editorComponents} store={store} onMount={onMount} licenseKey={licenseKey || undefined} hideUi>
+          <StudioZoomControls />
+        </Tldraw>
       </CanvasBackgroundContext.Provider>
+      {keylessDevelopmentMode && <div className="canvas-license-note" role="status">Local preview · production deployments require a valid tldraw license key.</div>}
       {dropActive && <div className="canvas-drop-overlay" aria-hidden="true"><span>Drop into board</span></div>}
       {dropError && <div className="workspace-toast" role="status">{dropError}</div>}
-      <CanvasBackgroundPicker mode={backgroundMode} onChange={setBackgroundMode} />
-      <div className="canvas-workshop-tools" role="toolbar" aria-label="Workshop tools" onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setTemplatesOpen(false); setTimerOpen(false) } }}>
-        <button className="canvas-tool-primary" type="button" onClick={addStickyNote}>＋ Sticky note</button>
-        <button type="button" onClick={addSectionFrame}>▣ Section</button>
-        <div className="canvas-tool-menu">
-          <button type="button" aria-expanded={templatesOpen} aria-controls="template-popover" onClick={() => { setTemplatesOpen((value) => !value); setTimerOpen(false) }}>Templates ▾</button>
-          {templatesOpen && (
-            <div id="template-popover" className="canvas-tool-popover template-popover">
-              <p className="eyebrow">START WITH A WORKSHOP</p>
-              <button type="button" onClick={() => addWorkshopTemplate('brainstorm')}>
-                <strong>Brainstorm</strong>
-                <span>Collect ideas, questions, and constraints.</span>
-              </button>
-              <button type="button" onClick={() => addWorkshopTemplate('retrospective')}>
-                <strong>Retrospective</strong>
-                <span>Reflect, improve, and choose next actions.</span>
-              </button>
-              <button type="button" onClick={() => addWorkshopTemplate('sprint')}>
-                <strong>Sprint planning</strong>
-                <span>Align goals, tasks, and risks.</span>
-              </button>
-            </div>
-          )}
-        </div>
-        <button type="button" onClick={() => editorRef.current?.zoomToFit({ animation: { duration: 240 } })}>Fit board</button>
-        <div className="canvas-tool-menu">
-          <button type="button" aria-expanded={timerOpen} aria-controls="timer-popover" onClick={() => { setTimerOpen((value) => !value); setTemplatesOpen(false) }}>
-            Timer {timerRunning ? '· ' + formattedTimer : ''}
-          </button>
-          {timerOpen && (
-            <section id="timer-popover" className="canvas-tool-popover timer-popover" aria-label="Session timer">
-              <div className="timer-popover-heading">
-                <div>
-                  <strong>Session timer</strong>
-                  <span>Local to this device</span>
-                </div>
-                <output aria-live="off">{formattedTimer}</output>
-              </div>
-              <div className="timer-presets" aria-label="Timer duration">
-                {[5, 10, 15].map((minutes) => (
-                  <button
-                    key={minutes}
-                    type="button"
-                    className={timerMinutes === minutes ? 'is-selected' : ''}
-                    aria-pressed={timerMinutes === minutes}
-                    onClick={() => setTimerPreset(minutes)}
-                  >
-                    {minutes} min
+
+      <header className="studio-canvas-header">
+        <div className="studio-header-pill studio-header-left">
+          <div className="studio-board-switcher">
+            <button type="button" className="studio-board-trigger" aria-expanded={boardMenuOpen} onClick={() => setBoardMenuOpen((value) => !value)}>
+              <VellumMark /><span>{boardTitle}</span>
+              <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+            </button>
+            {boardMenuOpen && (
+              <div className="studio-board-menu">
+                <p className="dashboard-section-label">BOARDS</p>
+                {boards.map((board) => (
+                  <button key={board.id} type="button" className={board.id === roomId ? 'is-current' : ''} onClick={() => { setBoardMenuOpen(false); onOpenBoard(board.id) }}>
+                    <span className="sidebar-board-dot" aria-hidden="true" />{board.name}
                   </button>
                 ))}
-              </div>
-              <div className="timer-actions">
-                <button type="button" className="timer-start" disabled={timerRemaining === 0} onClick={() => setTimerRunning((value) => !value)}>
-                  {timerRunning ? 'Pause' : 'Start'}
+                <button type="button" className="studio-board-new" onClick={() => { setBoardMenuOpen(false); onOpenBoard(uniqueId()) }}>
+                  <span className="material-symbols-outlined" aria-hidden="true">add</span>New board
                 </button>
-                <button type="button" onClick={() => { setTimerRunning(false); setTimerRemaining(timerMinutes * 60) }}>Reset</button>
               </div>
-            </section>
-          )}
+            )}
+          </div>
+          <span className="studio-header-separator" />
+          <button type="button" className={'studio-header-action' + (filesPanelOpen ? ' is-selected' : '')} aria-pressed={filesPanelOpen} onClick={() => setFilesPanelOpen((value) => !value)}>
+            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>Files</span>
+          </button>
+          <span className="studio-header-separator" />
+          <button type="button" className="studio-icon-button" title="Undo · Ctrl/⌘ Z" aria-label="Undo" onClick={() => editorRef.current?.undo()}><span className="material-symbols-outlined" aria-hidden="true">undo</span></button>
+          <button type="button" className="studio-icon-button" title="Redo · Ctrl/⌘ Shift Z" aria-label="Redo" onClick={() => editorRef.current?.redo()}><span className="material-symbols-outlined" aria-hidden="true">redo</span></button>
+          <span className="studio-header-separator" />
+          <div className="studio-background-switch" role="group" aria-label="Canvas background">
+            <button type="button" aria-label="Blank canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}><span className="material-symbols-outlined" aria-hidden="true">check_box_outline_blank</span></button>
+            <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}><span className="material-symbols-outlined" aria-hidden="true">grain</span></button>
+            <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}><span className="material-symbols-outlined" aria-hidden="true">grid_on</span></button>
+          </div>
         </div>
-      </div>
+
+        <nav className="studio-header-pill studio-mode-switch" aria-label="Canvas mode">
+          <button type="button" className={studioMode === 'contribute' ? 'is-active' : ''} aria-pressed={studioMode === 'contribute'} onClick={() => { setStudioMode('contribute'); if (!chatOpen) onToggleChat() }}>
+            <span className="material-symbols-outlined" aria-hidden="true">chat_bubble_outline</span>Contribute
+          </button>
+          <button type="button" className={studioMode === 'create' ? 'is-active' : ''} aria-pressed={studioMode === 'create'} onClick={() => { setStudioMode('create'); selectTool('select') }}>
+            <span className="material-symbols-outlined" aria-hidden="true">edit</span>Create
+          </button>
+          <button type="button" className={studioMode === 'present' ? 'is-active' : ''} aria-pressed={studioMode === 'present'} onClick={() => { setStudioMode('present'); editorRef.current?.zoomToFit({ animation: { duration: 220 } }); selectTool('hand') }}>
+            <span className="material-symbols-outlined" aria-hidden="true">play_arrow</span>Present
+          </button>
+        </nav>
+
+        <div className="studio-header-pill studio-header-right">
+          <div className="studio-presence" aria-label={'Signed in as ' + username}>
+            <span className="studio-avatar is-current" title={username}>{username.slice(0, 1).toUpperCase()}</span>
+          </div>
+          <span className="studio-header-separator" />
+          <button type="button" className={'studio-header-action' + (chatOpen ? ' is-selected' : '')} aria-label="Toggle team chat" aria-pressed={chatOpen} onClick={onToggleChat}>
+            <span className="material-symbols-outlined" aria-hidden="true">forum</span><span>Chat</span>
+          </button>
+          <button type="button" id="share-btn" className="studio-share-button" onClick={onCopyLink}>
+            <span className="material-symbols-outlined" aria-hidden="true">person_add</span><span>Share</span>
+          </button>
+        </div>
+      </header>
+
+      {filesPanelOpen && (
+        <div className="studio-file-browser">
+          {filesLoading && files.length === 0 ? <p className="explorer-loading">Loading files…</p> :
+           filesError ? <div className="explorer-load-error"><p>{filesError}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></div> :
+           <FileExplorer
+             files={files}
+             selectedPath={null}
+             activeDirectory=""
+             onSelect={onOpenFile}
+             onDirectoryChange={() => undefined}
+             onUpload={onUploadFiles}
+             onCreateFile={onCreateFile}
+             onCreateFolder={onCreateFolder}
+             onDelete={onDeleteFile}
+             onAddToBoard={onAddFileToBoard}
+           />}
+        </div>
+      )}
+
+      <nav className="studio-tool-rail" aria-label="Canvas tools">
+        <button type="button" className={activeTool === 'select' ? 'is-active' : ''} aria-label="Select tool" title="Select" onClick={() => selectTool('select')}><span className="material-symbols-outlined" aria-hidden="true">arrow_selector_tool</span></button>
+        <button type="button" className={activeTool === 'hand' ? 'is-active' : ''} aria-label="Pan tool" title="Pan" onClick={() => selectTool('hand')}><span className="material-symbols-outlined" aria-hidden="true">pan_tool</span></button>
+        <span className="studio-tool-divider" />
+        <button type="button" className={activeTool === 'draw' ? 'is-active' : ''} aria-label="Draw tool" title="Draw" onClick={() => chooseInkMode('pen')}><span className="material-symbols-outlined" aria-hidden="true">draw</span></button>
+        <button type="button" className={activeTool === 'geo' ? 'is-active' : ''} aria-label="Shapes tool" title="Shapes" onClick={() => selectTool('geo')}><span className="material-symbols-outlined" aria-hidden="true">category</span></button>
+        <button type="button" className={activeTool === 'note' ? 'is-active' : ''} aria-label="Sticky note tool" title="Sticky note" onClick={() => { selectTool('note'); addStickyNote() }}><span className="material-symbols-outlined" aria-hidden="true">sticky_note_2</span></button>
+        <button type="button" className={activeTool === 'text' ? 'is-active' : ''} aria-label="Text tool" title="Text" onClick={() => selectTool('text')}><span className="material-symbols-outlined" aria-hidden="true">title</span></button>
+        <button type="button" className={activeTool === 'arrow' ? 'is-active' : ''} aria-label="Arrow tool" title="Arrow" onClick={() => selectTool('arrow')}><span className="material-symbols-outlined" aria-hidden="true">north_east</span></button>
+        <button type="button" className={activeTool === 'frame' ? 'is-active' : ''} aria-label="Frame tool" title="Frame" onClick={() => selectTool('frame')}><span className="material-symbols-outlined" aria-hidden="true">crop_free</span></button>
+        <button type="button" className={activeTool === 'asset' ? 'is-active' : ''} aria-label="Image tool" title="Insert image" onClick={() => selectTool('asset')}><span className="material-symbols-outlined" aria-hidden="true">image</span></button>
+        <button type="button" className={activeTool === 'eraser' ? 'is-active' : ''} aria-label="Eraser tool" title="Eraser" onClick={() => selectTool('eraser')}><span className="material-symbols-outlined" aria-hidden="true">ink_eraser</span></button>
+        <button type="button" className="studio-mobile-files-button" aria-label="Open project files" onClick={() => setFilesPanelOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">folder_open</span></button>
+        <button type="button" className="studio-mobile-style-button" aria-label="Toggle Pen and Style" onClick={() => setInspectorOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">tune</span></button>
+      </nav>
+
+      {inspectorOpen && (
+        <aside className="studio-style-panel" aria-label="Pen and style inspector">
+          <div className="studio-panel-heading">
+            <span>PEN &amp; STYLE</span>
+            <button type="button" aria-label="Close style inspector" onClick={() => setInspectorOpen(false)}><span className="material-symbols-outlined" aria-hidden="true">close</span></button>
+          </div>
+          <div className="studio-segmented" role="group" aria-label="Ink mode">
+            <button type="button" className={inkMode === 'pen' ? 'is-active' : ''} aria-pressed={inkMode === 'pen'} onClick={() => chooseInkMode('pen')}>Pen</button>
+            <button type="button" className={inkMode === 'marker' ? 'is-active' : ''} aria-pressed={inkMode === 'marker'} onClick={() => chooseInkMode('marker')}>Marker</button>
+            <button type="button" className={inkMode === 'laser' ? 'is-active' : ''} aria-pressed={inkMode === 'laser'} onClick={() => chooseInkMode('laser')}>Laser</button>
+          </div>
+          <div className="studio-color-swatches" role="group" aria-label="Ink color">
+            {[
+              { value: 'green', label: 'Botanical pine' },
+              { value: 'black', label: 'Ink black' },
+              { value: 'grey', label: 'Slate grey' },
+              { value: 'red', label: 'Terracotta' },
+            ].map((color) => (
+              <button key={color.value} type="button" className={'studio-color-swatch swatch-' + color.value + (inkColor === color.value ? ' is-selected' : '')} aria-label={color.label} aria-pressed={inkColor === color.value} onClick={() => chooseColor(color.value)} />
+            ))}
+          </div>
+          <div className="studio-style-control">
+            <span>Stroke</span>
+            <div className="studio-segmented studio-stroke-options" role="group" aria-label="Stroke pattern">
+              <button type="button" className={inkDash === 'solid' ? 'is-active' : ''} aria-label="Solid stroke" aria-pressed={inkDash === 'solid'} onClick={() => chooseDash('solid')}>━━</button>
+              <button type="button" className={inkDash === 'dashed' ? 'is-active' : ''} aria-label="Dashed stroke" aria-pressed={inkDash === 'dashed'} onClick={() => chooseDash('dashed')}>┅┅</button>
+              <button type="button" className={inkDash === 'dotted' ? 'is-active' : ''} aria-label="Dotted stroke" aria-pressed={inkDash === 'dotted'} onClick={() => chooseDash('dotted')}>····</button>
+            </div>
+          </div>
+          <div className="studio-style-control">
+            <span>Hand / mono</span>
+            <div className="studio-segmented" role="group" aria-label="Canvas type style">
+              <button type="button" className={inkFont === 'draw' ? 'is-active' : ''} aria-pressed={inkFont === 'draw'} onClick={() => chooseFont('draw')}>Hand</button>
+              <button type="button" className={inkFont === 'mono' ? 'is-active' : ''} aria-pressed={inkFont === 'mono'} onClick={() => chooseFont('mono')}>Doto</button>
+            </div>
+          </div>
+          <div className="studio-style-control">
+            <span>Size</span>
+            <div className="studio-segmented studio-size-options" role="group" aria-label="Stroke size">
+              {[{ value: 's', label: 'S' }, { value: 'm', label: 'M' }, { value: 'l', label: 'L' }, { value: 'xl', label: 'XL' }].map((item) =>
+                <button key={item.value} type="button" className={inkSize === item.value ? 'is-active' : ''} aria-pressed={inkSize === item.value} onClick={() => chooseSize(item.value)}>{item.label}</button>
+              )}
+            </div>
+          </div>
+          <label className="studio-cursor-toggle">
+            <span>Cursors</span>
+            <input type="checkbox" checked={cursorsVisible} onChange={(event) => setCursorsVisible(event.target.checked)} />
+            <span className="studio-toggle-track" aria-hidden="true" />
+          </label>
+        </aside>
+      )}
+
       <div className="canvas-quick-actions">
-        <button type="button" onClick={returnToBoards}>All boards</button>
-        <button type="button" onClick={onCopyLink}>Share board</button>
-        <button type="button" onClick={() => openBoard(uniqueId())}>New board</button>
+        <button type="button" onClick={() => setTemplatesOpen((value) => !value)}>Templates</button>
+        <button type="button" onClick={() => setTimerOpen((value) => !value)}>Timer {timerRunning ? formattedTimer : ''}</button>
       </div>
+      {templatesOpen && (
+        <div className="studio-templates-menu">
+          <p className="dashboard-section-label">WORKSHOP STARTERS</p>
+          <button type="button" onClick={() => addWorkshopTemplate('brainstorm')}>Brainstorm</button>
+          <button type="button" onClick={() => addWorkshopTemplate('retrospective')}>Retrospective</button>
+          <button type="button" onClick={() => addWorkshopTemplate('sprint')}>Sprint planning</button>
+        </div>
+      )}
+      {timerOpen && (
+        <section className="studio-timer-menu" aria-label="Session timer">
+          <strong>Session timer</strong><output>{formattedTimer}</output>
+          <div className="timer-presets">{[5, 10, 15].map((minutes) => <button key={minutes} type="button" aria-pressed={timerMinutes === minutes} className={timerMinutes === minutes ? 'is-selected' : ''} onClick={() => setTimerPreset(minutes)}>{minutes} min</button>)}</div>
+          <div className="timer-actions">
+            <button type="button" disabled={timerRemaining === 0} onClick={() => setTimerRunning((value) => !value)}>{timerRunning ? 'Pause' : 'Start'}</button>
+            <button type="button" onClick={() => { setTimerRunning(false); setTimerRemaining(timerMinutes * 60) }}>Reset</button>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
-
 
 function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
