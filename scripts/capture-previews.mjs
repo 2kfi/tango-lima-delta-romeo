@@ -108,6 +108,13 @@ async function clickRailTool(page, name) {
   await page.locator('.vellum-tool-rail').getByRole('button', { name, exact: true }).click()
 }
 
+async function setFilesPanelOpen(page, open) {
+  const button = page.getByRole('button', { name: 'Files', exact: true })
+  const isOpen = (await button.getAttribute('aria-pressed')) === 'true'
+  if (isOpen !== open) await button.click()
+  await page.locator('.studio-file-browser').waitFor({ state: open ? 'visible' : 'hidden', timeout: 10000 })
+}
+
 try {
   await mkdir(outputDirectory, { recursive: true })
 
@@ -201,19 +208,19 @@ try {
   assert.ok(await page.locator('.vellum-tool-rail button').count() >= 8, 'Vellum tool rail should expose its primary tools')
   await capture(page, '06-canvas-desktop-1600x900.png')
   await clickRailTool(page, 'Draw')
-  await page.getByRole('button', { name: 'Files' }).click()
+  await setFilesPanelOpen(page, true)
   await page.locator('.vellum-pen-style').waitFor({ state: 'visible', timeout: 10000 })
   assert.ok(await page.locator('.vellum-ink-swatch').count() >= 4, 'Pen & Style should expose the 4 Vellum ink swatches')
   await capture(page, '06c-canvas-desktop-pen-style-1600x900.png')
-  await page.getByRole('button', { name: 'Files' }).click()
+  await setFilesPanelOpen(page, false)
 
-  await page.getByRole('button', { name: 'Dotted canvas' }).click()
-  assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
+  await page.locator('.studio-canvas-header .studio-background-switch').getByRole('button', { name: 'Dotted canvas', exact: true }).click()
+  assert.equal(await page.locator('.studio-canvas-header .studio-background-switch').getByRole('button', { name: 'Dotted canvas', exact: true }).getAttribute('aria-pressed'), 'true')
   await capture(page, '06a-canvas-desktop-dots-1600x900.png')
-  await page.getByRole('button', { name: 'Grid canvas' }).click()
-  assert.equal(await page.getByRole('button', { name: 'Grid canvas' }).getAttribute('aria-pressed'), 'true')
+  await page.locator('.studio-canvas-header .studio-background-switch').getByRole('button', { name: 'Grid canvas', exact: true }).click()
+  assert.equal(await page.locator('.studio-canvas-header .studio-background-switch').getByRole('button', { name: 'Grid canvas', exact: true }).getAttribute('aria-pressed'), 'true')
   await capture(page, '06b-canvas-desktop-grid-1600x900.png')
-  await page.getByRole('button', { name: 'Blank canvas' }).click()
+  await page.locator('.studio-canvas-header .studio-background-switch').getByRole('button', { name: 'Blank canvas', exact: true }).click()
 
   // Explicit aspect-ratio coverage for laptop, ultrawide, and 4:3 displays.
   await openBoardAt(page, roomId, 1600, 900) // 16:9
@@ -252,21 +259,21 @@ try {
   assert.ok(await rail.locator('button').count() >= 8, 'Mobile Vellum tool rail should expose multiple tools')
   await clickRailTool(page, 'Draw')
   await capture(page, '11a-canvas-mobile-tool-rail-390x884.png')
-  await page.getByRole('button', { name: 'Files' }).click()
+  await setFilesPanelOpen(page, true)
   await page.locator('.vellum-pen-style').waitFor({ state: 'visible', timeout: 10000 })
   assert.ok(await page.locator('.vellum-ink-swatch').count() >= 4, 'Mobile Pen & Style should expose 4 Vellum ink swatches')
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Mobile zoom controls and preview notice')
   await capture(page, '12-canvas-mobile-pen-style-390x884.png')
-  await page.getByRole('button', { name: 'Files' }).click()
-  await page.getByRole('button', { name: 'Dotted canvas' }).click()
-  assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
+  await setFilesPanelOpen(page, false)
+  await page.locator('.studio-mobile-background-switch').getByRole('button', { name: 'Dotted canvas', exact: true }).click()
+  assert.equal(await page.locator('.studio-mobile-background-switch').getByRole('button', { name: 'Dotted canvas', exact: true }).getAttribute('aria-pressed'), 'true')
   await capture(page, '12a-canvas-mobile-dots-390x884.png')
-  await page.getByRole('button', { name: 'Grid canvas' }).click()
-  assert.equal(await page.getByRole('button', { name: 'Grid canvas' }).getAttribute('aria-pressed'), 'true')
+  await page.locator('.studio-mobile-background-switch').getByRole('button', { name: 'Grid canvas', exact: true }).click()
+  assert.equal(await page.locator('.studio-mobile-background-switch').getByRole('button', { name: 'Grid canvas', exact: true }).getAttribute('aria-pressed'), 'true')
   await capture(page, '12b-canvas-mobile-grid-390x884.png')
-  await page.getByRole('button', { name: 'Blank canvas' }).click()
-  assert.equal(await page.getByRole('button', { name: 'Blank canvas' }).getAttribute('aria-pressed'), 'true')
-  await page.getByRole('button', { name: 'Files' }).click()
+  await page.locator('.studio-mobile-background-switch').getByRole('button', { name: 'Blank canvas', exact: true }).click()
+  assert.equal(await page.locator('.studio-mobile-background-switch').getByRole('button', { name: 'Blank canvas', exact: true }).getAttribute('aria-pressed'), 'true')
+  await setFilesPanelOpen(page, true)
   await page.locator('.studio-file-browser').waitFor({ state: 'visible', timeout: 10000 })
   await capture(page, '13-canvas-mobile-files-drawer-390x884.png')
 
@@ -297,7 +304,7 @@ try {
   assert.deepEqual(pageErrors, [], 'Browser pages should not throw uncaught JavaScript errors')
   const files = (await import('node:fs/promises')).readdir
   const previews = (await files(outputDirectory)).filter((name) => name.endsWith('.png'))
-  assert.ok(previews.length >= 28, 'Expected at least 28 site preview PNGs, including the native SDK toolbar/style UI and paper states; captured ' + previews.length)
+  assert.ok(previews.length >= 28, 'Expected at least 28 Vellum site preview PNGs, including the tool rail, Pen & Style controls, and canvas paper states; captured ' + previews.length)
   console.log('Visual preview smoke test passed: ' + previews.length + ' PNG files saved to ' + outputDirectory)
 } catch (error) {
   console.error(error)
