@@ -45,6 +45,15 @@ The sign-in card follows the Vellum paper-and-dot visual language. Authenticatio
 - Room and workspace chat through the existing chat API.
 - Native tldraw editing, drawing tools, undo/redo, external file drops and license behavior.
 
+## Intentional deviations from the design exports
+
+These remain deliberately unimplemented because the server/API does not provide the data — they must not be faked in markup without backend work first:
+
+- **Starred / Shared collections and board badges/descriptions:** the boards API returns only `id`, `name` and `updatedAt`. Dashboard cards show the real name and Edited time only; the Collections row (“All boards”) is the sole, honest collection filter.
+- **File tabs (multiple open files):** deferred follow-up. Only one file is open in the editor at a time; the file browser remains reachable from canvas and dashboard.
+- **Presence stack / live collaborator avatars and “online” counts:** not shown. The canvas header shows only the signed-in user’s own avatar.
+- **Activity table, invite popover, pinned comments, email/passkey/OAuth sign-in, forgot-password:** not simulated; see below.
+
 ## Explicitly not simulated
 
 Some elements in static design exports are not backed by the current server. This UI does not fabricate Google/GitHub sign-in, password reset, email verification, collaborator invitation, live online counts, comment threads, board permissions, private workspaces, or activity history. Those require real API and data-model work before they can be presented as working features.

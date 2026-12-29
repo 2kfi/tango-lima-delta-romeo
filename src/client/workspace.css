@@ -209,14 +209,20 @@ button {
 }
 
 .file-glyph {
-  display: inline-grid;
-  width: 16px;
-  height: 18px;
-  flex: 0 0 16px;
-  place-items: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 1px;
+  min-width: 16px;
+  flex: 0 0 auto;
   color: #90938a;
-  font-size: 0.78rem;
-  font-weight: 700;
+}
+
+.file-glyph .material-symbols-outlined {
+  font-size: 18px;
+}
+
+.file-glyph .file-chevron {
+  font-size: 16px;
 }
 
 .folder-glyph {
@@ -1055,15 +1061,22 @@ button {
   font-size: 0.9rem;
 }
 
+.setup-screen {
+  display: grid;
+  min-height: 100dvh;
+  place-content: center;
+  padding: 32px;
+  background: var(--vellum-bg);
+  color: var(--vellum-ink-muted);
+}
+
 .auth-screen {
   display: grid;
   width: 100%;
   min-height: 100dvh;
   place-items: center;
   padding: 24px;
-  background:
-    radial-gradient(circle at 12% 12%, rgb(224 230 222 / 70%), transparent 31rem),
-    #f6f7f3;
+  background: #f6f7f3;
   color: #282b25;
 }
 
@@ -2036,6 +2049,10 @@ button {
   justify-items: center;
   padding: 25px 19px;
   text-align: center;
+}
+
+.chat-empty-mark .material-symbols-outlined {
+  font-size: 24px;
 }
 
 .chat-empty-mark {
@@ -3298,7 +3315,8 @@ button {
   --vellum-ink-muted: #576158;
   --vellum-primary: #143d2b;
   --vellum-primary-hover: #0b281b;
-  --vellum-primary-container: #d8e2d7;
+  --vellum-secondary-container: #d8e2d7;
+  --vellum-grid-line: #e3e2df;
   --vellum-terra: #d95d39;
   --vellum-line: #c2c8c1;
   --vellum-rail: #30312f;
@@ -3402,7 +3420,7 @@ button {
   height: 34px;
   flex: 0 0 34px;
   place-items: center;
-  border: 1px solid #315b45;
+  border: 1px solid var(--vellum-primary);
   border-radius: 10px;
   background: var(--vellum-primary);
   color: #f7f8f3;
@@ -3541,6 +3559,48 @@ button {
 .auth-form input:focus-visible {
   border-color: var(--vellum-primary);
   outline: 2px solid rgb(20 61 43 / 12%);
+}
+
+.auth-form input::placeholder {
+  color: var(--vellum-ink-muted);
+}
+
+.password-field {
+  position: relative;
+}
+
+.password-field input {
+  padding-inline-end: 52px;
+}
+
+.password-toggle {
+  position: absolute;
+  inset-inline-end: 4px;
+  top: 50%;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  transform: translateY(-50%);
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--vellum-ink-muted);
+  cursor: pointer;
+}
+
+.password-toggle:hover {
+  color: var(--vellum-primary);
+  background: var(--vellum-paper-soft);
+}
+
+.auth-switch .text-button {
+  padding: 3px;
+}
+
+.auth-submit:disabled {
+  cursor: wait;
+  opacity: 0.65;
 }
 
 .auth-submit {
@@ -5512,6 +5572,16 @@ button {
   color: var(--vellum-primary);
 }
 
+.save-state-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.save-state-chip .material-symbols-outlined {
+  font-size: 16px;
+}
+
 /* Tablet: keep the vertical tool rail, float style controls, collapse drawers. */
 @media (min-width: 700px) and (max-width: 1180px) {
   .studio-canvas-header {
@@ -6238,8 +6308,19 @@ button {
   .studio-color-swatch,
   .dashboard-topbar-nav button,
   .file-topbar-nav button,
-  .workspace-dock .dock-close {
+  .workspace-dock .dock-close,
+  .studio-share-button,
+  .studio-zoom-control button,
+  .file-mode-switch button,
+  .save-button,
+  .canvas-quick-actions button,
+  .mobile-dashboard-nav button,
+  .password-toggle {
     min-height: 44px;
+  }
+
+  .studio-zoom-control button {
+    min-width: 44px;
   }
 }
 
@@ -6490,7 +6571,30 @@ button {
   inset-block-end: 16px;
   width: max-content;
   height: auto;
+  padding: 4px;
+  border: 1px solid #e0e2da;
+  border-radius: 999px;
+  background: var(--vellum-paper);
+  box-shadow: 0 2px 9px rgb(30 42 30 / 7%);
   transform: none;
+}
+
+.canvas-quick-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 999px;
+  box-shadow: none;
+}
+
+.canvas-quick-actions button .material-symbols-outlined {
+  font-size: 17px;
+}
+
+.canvas-quick-actions button.is-active {
+  background: var(--vellum-secondary-container);
+  color: var(--vellum-primary);
 }
 
 .studio-templates-menu,
