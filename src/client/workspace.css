@@ -1624,13 +1624,13 @@ button {
 
 /* Workspace refresh: compact navigation, roomy canvas, and a tabbed right dock. */
 .workspace-shell {
-  --workspace-paper: #fffefa;
-  --workspace-canvas: #f6f5f0;
-  --workspace-line: #e9e6de;
-  --workspace-ink: #34362f;
-  --workspace-muted: #85867e;
+  --workspace-paper: #ffffff;
+  --workspace-canvas: #faf9f6;
+  --workspace-line: #c2c8c1;
+  --workspace-ink: #1b1c1a;
+  --workspace-muted: #576158;
   grid-template-columns: 232px minmax(0, 1fr) 344px;
-  background: #f6f5f0;
+  background: #faf9f6;
 }
 
 .workspace-shell.is-dock-closed {
@@ -3415,33 +3415,20 @@ button {
 }
 
 .vellum-mark {
-  display: inline-grid;
-  width: 34px;
-  height: 34px;
-  flex: 0 0 34px;
-  place-items: center;
-  border: 1px solid var(--vellum-primary);
-  border-radius: 10px;
-  background: var(--vellum-primary);
-  color: #f7f8f3;
-}
-
-.vellum-mark svg {
   display: block;
-  width: 24px;
-  height: 24px;
+  width: 32px;
+  height: 32px;
+  flex: 0 0 32px;
+  border-radius: 8px;
+  object-fit: cover;
 }
 
 .vellum-mark.is-large {
-  width: 50px;
-  height: 50px;
-  flex-basis: 50px;
-  border-radius: 14px;
-}
-
-.vellum-mark.is-large svg {
-  width: 36px;
-  height: 36px;
+  width: 48px;
+  height: 48px;
+  flex-basis: 48px;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(20, 61, 43, 0.10);
 }
 
 .vellum-wordmark {
@@ -3466,7 +3453,7 @@ button {
   overflow: auto;
   padding: 96px 20px 32px;
   background-color: var(--vellum-bg);
-  background-image: radial-gradient(#d8d8cf .8px, transparent .8px);
+  background-image: radial-gradient(#C2C8C1 1.3px, transparent 1.3px);
   background-size: 20px 20px;
   color: var(--vellum-ink);
 }
@@ -4571,11 +4558,15 @@ button {
 }
 
 .studio-header-left {
+  position: relative;
+  z-index: 2;
   flex: 0 1 auto;
   max-width: min(48vw, 610px);
 }
 
 .studio-header-right {
+  position: relative;
+  z-index: 2;
   flex: 0 0 auto;
 }
 
@@ -4607,15 +4598,10 @@ button {
 }
 
 .studio-board-trigger .vellum-mark {
-  width: 29px;
-  height: 29px;
-  flex-basis: 29px;
-  border-radius: 8px;
-}
-
-.studio-board-trigger .vellum-mark svg {
-  width: 21px;
-  height: 21px;
+  width: 28px;
+  height: 28px;
+  flex-basis: 28px;
+  border-radius: 6px;
 }
 
 .studio-board-trigger .material-symbols-outlined {
@@ -4682,6 +4668,43 @@ button {
   height: 25px;
   flex: 0 0 1px;
   background: #e5e6df;
+}
+
+.studio-sync-indicator {
+  display: inline-flex;
+  min-height: 28px;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border-radius: 999px;
+  color: #607063;
+  font-size: 10px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.studio-sync-dot {
+  width: 7px;
+  height: 7px;
+  flex: 0 0 7px;
+  border-radius: 999px;
+  background: #8a9488;
+}
+
+.studio-sync-indicator.is-saved .studio-sync-dot {
+  background: #5f8a67;
+}
+
+.studio-sync-indicator.is-syncing .studio-sync-dot {
+  background: #d2a24a;
+}
+
+.studio-sync-indicator.is-error {
+  color: #8a4b3f;
+}
+
+.studio-sync-indicator.is-error .studio-sync-dot {
+  background: #c45f4d;
 }
 
 .studio-header-action,
@@ -5433,9 +5456,9 @@ button {
 }
 
 .sidebar-brand .vellum-mark {
-  width: 31px;
-  height: 31px;
-  flex-basis: 31px;
+  width: 32px;
+  height: 32px;
+  flex-basis: 32px;
 }
 
 .sidebar-brand .vellum-wordmark {
@@ -5616,6 +5639,14 @@ button {
 
   .studio-header-action > span:last-child {
     display: none;
+  }
+
+  .studio-sync-text {
+    display: none;
+  }
+
+  .studio-sync-indicator {
+    padding: 0 4px;
   }
 
   .studio-tool-rail {
@@ -6081,14 +6112,29 @@ button {
   }
 
   .studio-header-left > .studio-header-separator,
-  .studio-header-left > .studio-icon-button,
   .studio-header-left > .studio-background-switch,
   .studio-mode-switch {
     display: none;
   }
 
+  .studio-header-left > .studio-icon-button {
+    min-width: 34px;
+    min-height: 34px;
+    padding: 0;
+  }
+
+  .studio-sync-indicator {
+    padding: 0 4px;
+    min-width: 20px;
+    justify-content: center;
+  }
+
+  .studio-sync-text {
+    display: none;
+  }
+
   .studio-board-trigger {
-    max-width: min(55vw, 190px);
+    max-width: min(38vw, 150px);
     min-height: 35px;
     font-size: 10px;
   }
@@ -6458,6 +6504,17 @@ button {
   .studio-header-pill {
     min-height: 38px;
     padding-block: 2px;
+  }
+
+  .studio-mode-switch button {
+    min-width: 38px;
+    padding-inline: 8px;
+    gap: 0;
+    font-size: 0;
+  }
+
+  .studio-mode-switch button .material-symbols-outlined {
+    font-size: 18px;
   }
 
   .studio-tool-rail {
