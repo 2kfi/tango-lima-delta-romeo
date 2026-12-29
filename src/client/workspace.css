@@ -6427,3 +6427,26 @@ button {
     max-width: 240px;
   }
 }
+
+
+/* Keep the development disclosure away from the zoom controls at every canvas size. */
+.canvas-license-note {
+  inset-block-end: 72px;
+}
+
+@media (max-width: 699px) {
+  .canvas-license-note {
+    inset-block-end: max(120px, calc(env(safe-area-inset-bottom) + 112px));
+  }
+
+  .studio-canvas.has-inspector .canvas-quick-actions {
+    inset-block-start: calc(100% - min(55vh, 390px) - 132px);
+  }
+}
+
+@media (min-width: 700px) and (max-height: 520px) {
+  .canvas-license-note {
+    inset-block-end: 58px;
+    max-width: 220px;
+  }
+}
