@@ -70,6 +70,27 @@ async function openBoardAt(page, roomId, width, height) {
   await page.locator('.studio-tool-rail').waitFor({ state: 'visible', timeout: 30000 })
 }
 
+async function assertCanvasLayout(page, label) {
+  const viewport = page.viewportSize()
+  assert.ok(viewport, label + ': viewport dimensions should be available')
+
+  const actions = await page.locator('.canvas-quick-actions').boundingBox()
+  assert.ok(actions, label + ': floating canvas actions should be visible')
+  assert.ok(actions.height <= 60, label + ': floating actions should not stretch vertically (height=' + actions.height + ')')
+  assert.ok(actions.y > viewport.height * 0.6, label + ': floating actions should stay near the lower canvas edge')
+  assert.ok(actions.y + actions.height <= viewport.height + 1, label + ': floating actions must remain inside the viewport')
+
+  const headerParts = await Promise.all([
+    page.locator('.studio-header-left').boundingBox(),
+    page.locator('.studio-mode-switch').boundingBox(),
+    page.locator('.studio-header-right').boundingBox(),
+  ])
+  assert.ok(headerParts.every(Boolean), label + ': all three desktop header groups should be visible')
+  const [left, middle, right] = headerParts
+  assert.ok(left.x + left.width <= middle.x + 4, label + ': left and middle header groups must not overlap')
+  assert.ok(middle.x + middle.width <= right.x + 4, label + ': middle and right header groups must not overlap')
+}
+
 try {
   await mkdir(outputDirectory, { recursive: true })
 
@@ -168,8 +189,26 @@ try {
   await capture(page, '06b-canvas-desktop-grid-1600x900.png')
   await page.getByRole('button', { name: 'Blank canvas' }).click()
 
-  await openBoardAt(page, roomId, 1440, 900)
-  await capture(page, '07-canvas-desktop-16x10-1440x900.png')
+  // Explicit aspect-ratio coverage for laptop, ultrawide, and 4:3 displays.
+  await openBoardAt(page, roomId, 1600, 900) // 16:9
+  await assertCanvasLayout(page, '16:9')
+  await capture(page, '07-canvas-aspect-16x9-1600x900.png')
+
+  await openBoardAt(page, roomId, 3200, 900) // 32:9
+  await assertCanvasLayout(page, '32:9')
+  await capture(page, '07a-canvas-aspect-32x9-3200x900.png')
+
+  await openBoardAt(page, roomId, 3200, 1000) // 32:10
+  await assertCanvasLayout(page, '32:10')
+  await capture(page, '07b-canvas-aspect-32x10-3200x1000.png')
+
+  await openBoardAt(page, roomId, 1600, 1000) // 16:10
+  await assertCanvasLayout(page, '16:10')
+  await capture(page, '07c-canvas-aspect-16x10-1600x1000.png')
+
+  await openBoardAt(page, roomId, 1440, 1080) // 4:3
+  await assertCanvasLayout(page, '4:3')
+  await capture(page, '07d-canvas-aspect-4x3-1440x1080.png')
 
   await openBoardAt(page, roomId, 1024, 768)
   await capture(page, '08-canvas-tablet-landscape-1024x768.png')
@@ -231,7 +270,7 @@ try {
   assert.deepEqual(pageErrors, [], 'Browser pages should not throw uncaught JavaScript errors')
   const files = (await import('node:fs/promises')).readdir
   const previews = (await files(outputDirectory)).filter((name) => name.endsWith('.png'))
-  assert.ok(previews.length >= 23, 'Expected at least 23 site preview PNGs, including plain/dots/grid states; captured ' + previews.length)
+  assert.ok(previews.length >= 27, 'Expected at least 27 site preview PNGs, including plain/dots/grid states; captured ' + previews.length)
   console.log('Visual preview smoke test passed: ' + previews.length + ' PNG files saved to ' + outputDirectory)
 } catch (error) {
   console.error(error)
