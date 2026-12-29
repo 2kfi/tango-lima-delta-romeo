@@ -224,7 +224,7 @@ try {
   await page.getByRole('button', { name: 'Grid canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Grid canvas' }).getAttribute('aria-pressed'), 'true')
   await capture(page, '06b-canvas-desktop-grid-1600x900.png')
-  await page.getByRole('button', { name: 'Blank canvas' }).click()
+  await page.getByRole('button', { name: 'Plain canvas' }).click()
 
   // Explicit aspect-ratio coverage for laptop, ultrawide, and 4:3 displays.
   await openBoardAt(page, roomId, 1600, 900) // 16:9
