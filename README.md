@@ -1,4 +1,4 @@
-# TLDR Board
+# TLDR Studio
 
 <p align="center">
   <strong>Draw the idea. Drop in the files. Build it together.</strong><br />
@@ -11,14 +11,14 @@
   <a href="https://github.com/2kfi/tango-lima-delta-romeo/pulls"><img alt="Pull requests welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" /></a>
 </p>
 
-TLDR Board brings a collaborative [tldraw](https://tldraw.dev/) canvas and a
+TLDR Studio brings a collaborative [tldraw](https://tldraw.dev/) canvas and a
 shared project workspace into one self-hosted app. Sketch ideas, plan scenes,
 collect references, edit project files, and keep the whole workspace on your
 own server.
 
 **One app. One shared space. Your data stays on your server.**
 
-> TLDR Board is an independent community project. It is not affiliated with,
+> TLDR Studio is an independent community project. It is not affiliated with,
 > endorsed by, or a replacement for tldraw Inc.'s hosted services.
 
 ## Get your board running
@@ -113,7 +113,7 @@ Start with the guide that matches what you're doing:
 
 ## Important boundaries
 
-TLDR Board is an evolving workspace foundation, not a complete project-management
+TLDR Studio is an evolving workspace foundation, not a complete project-management
 suite. Today, **every authenticated account can access and edit every board and
 the shared project files**. Board URLs are not a separate permission system.
 There are no board-level access controls, private user workspaces, version
