@@ -67,16 +67,16 @@ async function openBoardAt(page, roomId, width, height) {
   await page.setViewportSize({ width, height })
   await page.goto(baseUrl + '/?room=' + encodeURIComponent(roomId), { waitUntil: 'domcontentloaded' })
   await page.locator('.studio-canvas-header').waitFor({ state: 'visible', timeout: 30000 })
-  await page.locator('.tlui-main-toolbar__tools[role="toolbar"][aria-label="Tools"]').waitFor({ state: 'visible', timeout: 30000 })
+  await page.locator('.vellum-tool-rail').waitFor({ state: 'visible', timeout: 30000 })
 }
 
 async function assertCanvasLayout(page, label) {
   const viewport = page.viewportSize()
   assert.ok(viewport, label + ': viewport dimensions should be available')
 
-  const actions = await page.locator('.canvas-quick-actions').boundingBox()
+  const actions = await page.locator('.studio-quick-actions').boundingBox()
   assert.ok(actions, label + ': floating canvas actions should be visible')
-  assert.ok(actions.height <= 60, label + ': floating actions should not stretch vertically (height=' + actions.height + ')')
+  assert.ok(actions.height <= 72, label + ': floating actions should not stretch vertically (height=' + actions.height + ')')
   assert.ok(actions.y > viewport.height * 0.6, label + ': floating actions should stay near the lower canvas edge')
   assert.ok(actions.y + actions.height <= viewport.height + 1, label + ': floating actions must remain inside the viewport')
 
@@ -104,21 +104,8 @@ async function assertNoOverlap(page, firstSelector, secondSelector, label) {
   assert.ok(!overlaps, label + ': controls should not overlap')
 }
 
-async function getNativeToolButtons(page) {
-  return page.locator('.tlui-main-toolbar__tools[role="toolbar"][aria-label="Tools"] button').evaluateAll((buttons) => buttons.map((button, index) => ({
-    index,
-    label: button.getAttribute('aria-label') || '',
-    title: button.getAttribute('title') || '',
-    text: button.textContent || '',
-    hasPopup: button.getAttribute('aria-haspopup') || '',
-  })))
-}
-
-async function clickNativeTool(page, labelPattern) {
-  const buttons = await getNativeToolButtons(page)
-  const index = buttons.findIndex((button) => labelPattern.test([button.label, button.title, button.text].join(' ')))
-  assert.ok(index >= 0, 'Expected a native tldraw tool matching ' + labelPattern + '; found: ' + JSON.stringify(buttons))
-  await page.locator('.tlui-main-toolbar__tools[role="toolbar"][aria-label="Tools"] button').nth(index).click()
+async function clickRailTool(page, name) {
+  await page.locator('.vellum-tool-rail').getByRole('button', { name, exact: true }).click()
 }
 
 try {
@@ -204,19 +191,21 @@ try {
 
   // Create a persisted board with the actual UI action, then capture its canvas at five breakpoints.
   await page.setViewportSize({ width: 1600, height: 900 })
-  await page.locator('.dashboard-heading-actions .workspace-primary-button').click()
+  await page.getByRole('button', { name: 'New Board', exact: true }).click()
   await page.waitForURL((url) => url.searchParams.has('room'), { timeout: 20000 })
   const roomId = new URL(page.url()).searchParams.get('room')
   assert.ok(roomId, 'The New board action should navigate to a board')
   await page.locator('.studio-canvas-header').waitFor({ state: 'visible', timeout: 30000 })
-  await page.locator('.tlui-main-toolbar__tools[role="toolbar"][aria-label="Tools"]').waitFor({ state: 'visible', timeout: 30000 })
+  await page.locator('.vellum-tool-rail').waitFor({ state: 'visible', timeout: 30000 })
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Desktop zoom controls and preview notice')
-  assert.ok(await page.locator('.tlui-main-toolbar__tools[role="toolbar"][aria-label="Tools"] button').count() >= 6, 'Native tldraw toolbar should expose its primary tools')
+  assert.ok(await page.locator('.vellum-tool-rail button').count() >= 8, 'Vellum tool rail should expose its primary tools')
   await capture(page, '06-canvas-desktop-1600x900.png')
-  await clickNativeTool(page, /draw/i)
-  await page.locator('.tlui-style-panel').waitFor({ state: 'visible', timeout: 10000 })
-  assert.ok(await page.locator('.tlui-style-panel button').count() >= 6, 'Native tldraw style panel should expose style controls')
-  await capture(page, '06c-canvas-desktop-native-style-panel-1600x900.png')
+  await clickRailTool(page, 'Draw')
+  await page.getByRole('button', { name: 'Files' }).click()
+  await page.locator('.vellum-pen-style').waitFor({ state: 'visible', timeout: 10000 })
+  assert.ok(await page.locator('.vellum-ink-swatch').count() >= 4, 'Pen & Style should expose the 4 Vellum ink swatches')
+  await capture(page, '06c-canvas-desktop-pen-style-1600x900.png')
+  await page.getByRole('button', { name: 'Files' }).click()
 
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
@@ -224,7 +213,7 @@ try {
   await page.getByRole('button', { name: 'Grid canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Grid canvas' }).getAttribute('aria-pressed'), 'true')
   await capture(page, '06b-canvas-desktop-grid-1600x900.png')
-  await page.getByRole('button', { name: 'Plain canvas' }).click()
+  await page.getByRole('button', { name: 'Blank canvas' }).click()
 
   // Explicit aspect-ratio coverage for laptop, ultrawide, and 4:3 displays.
   await openBoardAt(page, roomId, 1600, 900) // 16:9
@@ -258,35 +247,25 @@ try {
 
   await openBoardAt(page, roomId, 390, 884)
   await capture(page, '11-canvas-mobile-portrait-390x884.png')
-  const nativeToolbar = page.locator('.tlui-main-toolbar__tools[role="toolbar"][aria-label="Tools"]')
-  const nativeButtons = await getNativeToolButtons(page)
-  assert.ok(nativeButtons.length >= 6, 'Mobile tldraw toolbar should expose multiple tools')
-  console.log('Native mobile tldraw toolbar:', JSON.stringify(nativeButtons))
-  const overflowIndex = nativeButtons.findIndex((button) => /more|other tools|overflow/i.test([button.label, button.title, button.text].join(' ')) || button.hasPopup === 'menu')
-  assert.ok(overflowIndex >= 0, 'Native tldraw toolbar should expose its built-in overflow menu')
-  await nativeToolbar.locator('button').nth(overflowIndex).click()
-  const nativeOverflow = page.locator('[role="dialog"]:visible').last()
-  await nativeOverflow.waitFor({ state: 'visible', timeout: 10000 })
-  assert.ok(await nativeOverflow.locator('button').count() >= 2, 'Native tldraw overflow dialog should expose additional tools')
-  await capture(page, '11a-canvas-mobile-native-toolbar-overflow-390x884.png')
-  await page.keyboard.press('Escape')
-  await clickNativeTool(page, /draw/i)
-  const mobileStyleTrigger = page.locator('[data-testid="mobile-styles.button"]')
-  await mobileStyleTrigger.waitFor({ state: 'visible', timeout: 10000 })
-  await mobileStyleTrigger.click()
-  const mobileStylePanel = page.locator('.tlui-style-panel[data-ismobile="true"]')
-  await mobileStylePanel.waitFor({ state: 'visible', timeout: 10000 })
-  assert.ok(await mobileStylePanel.locator('button').count() >= 6, 'Mobile native tldraw style popover should expose color/fill/stroke controls')
+  const rail = page.locator('.vellum-tool-rail')
+  await rail.waitFor({ state: 'visible', timeout: 10000 })
+  assert.ok(await rail.locator('button').count() >= 8, 'Mobile Vellum tool rail should expose multiple tools')
+  await clickRailTool(page, 'Draw')
+  await capture(page, '11a-canvas-mobile-tool-rail-390x884.png')
+  await page.getByRole('button', { name: 'Files' }).click()
+  await page.locator('.vellum-pen-style').waitFor({ state: 'visible', timeout: 10000 })
+  assert.ok(await page.locator('.vellum-ink-swatch').count() >= 4, 'Mobile Pen & Style should expose 4 Vellum ink swatches')
   await assertNoOverlap(page, '.studio-zoom-control', '.canvas-license-note', 'Mobile zoom controls and preview notice')
-  await capture(page, '12-canvas-mobile-native-style-panel-390x884.png')
+  await capture(page, '12-canvas-mobile-pen-style-390x884.png')
+  await page.getByRole('button', { name: 'Files' }).click()
   await page.getByRole('button', { name: 'Dotted canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Dotted canvas' }).getAttribute('aria-pressed'), 'true')
   await capture(page, '12a-canvas-mobile-dots-390x884.png')
   await page.getByRole('button', { name: 'Grid canvas' }).click()
   assert.equal(await page.getByRole('button', { name: 'Grid canvas' }).getAttribute('aria-pressed'), 'true')
   await capture(page, '12b-canvas-mobile-grid-390x884.png')
-  await page.getByRole('button', { name: 'Plain canvas' }).click()
-  assert.equal(await page.getByRole('button', { name: 'Plain canvas' }).getAttribute('aria-pressed'), 'true')
+  await page.getByRole('button', { name: 'Blank canvas' }).click()
+  assert.equal(await page.getByRole('button', { name: 'Blank canvas' }).getAttribute('aria-pressed'), 'true')
   await page.getByRole('button', { name: 'Files' }).click()
   await page.locator('.studio-file-browser').waitFor({ state: 'visible', timeout: 10000 })
   await capture(page, '13-canvas-mobile-files-drawer-390x884.png')
