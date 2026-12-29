@@ -1,4 +1,4 @@
-# TLDR Board documentation
+# Vellum documentation
 
 Everything you need to get a board online, understand the workspace, and make
 it your own.
@@ -7,9 +7,10 @@ it your own.
 
 | I want to… | Start here |
 | --- | --- |
-| Install TLDR Board in a few minutes | [Getting started](getting-started.md) |
+| Install Vellum in a few minutes | [Getting started](getting-started.md) |
 | Understand the `.env` file | [Configuration](configuration.md) |
 | Learn the board and file workspace | [Workspace guide](workspace-guide.md) |
+| Understand the supplied UI design and implementation boundaries | [Vellum UI design](vellum-ui-design.md) |
 | Back up or restore my data | [Data and backups](data-and-backups.md) |
 | Put it behind a domain and HTTPS | [Deployment](deployment.md) |
 | Build a custom editor extension | [Plugin development](plugin-development.md) |
@@ -28,7 +29,7 @@ it your own.
 
 ## Before exposing it publicly
 
-TLDR Board is still an evolving foundation. All signed-in users currently
+Vellum is still an evolving foundation. All signed-in users currently
 share access to every board and project file. There are no board-level ACLs or
 private workspaces. Public deployments should use HTTPS, keep registration
 disabled unless needed, and restrict access at the network or reverse-proxy

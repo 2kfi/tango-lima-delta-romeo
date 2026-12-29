@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, createShapeId, startEditingShapeWithRichText, toRichText, uniqueId, useColorMode, useEditor, useValue, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, createShapeId, toRichText, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultFontStyle, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -49,12 +49,12 @@ function CanvasBackground() {
   const mode = useContext(CanvasBackgroundContext)
   const camera = useValue('canvas background camera', () => editor.getCamera(), [editor])
   const isDarkMode = useColorMode() === 'dark'
-  const spacing = Math.max(2.5, 28 * camera.z)
+  const spacing = Math.max(2.5, (mode === 'grid' ? 24 : 20) * camera.z)
   const offsetX = camera.x * camera.z
   const offsetY = camera.y * camera.z
-  const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : 'rgba(44, 53, 45, 0.24)'
-  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : 'rgba(44, 53, 45, 0.12)'
-  const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(44, 53, 45, 0.18)'
+  const dotColor = isDarkMode ? 'rgba(255, 255, 255, 0.34)' : 'rgba(66, 72, 67, 0.2)'
+  const minorLine = isDarkMode ? 'rgba(255, 255, 255, 0.13)' : '#E3E2DF'
+  const majorLine = isDarkMode ? 'rgba(255, 255, 255, 0.2)' : 'rgba(194, 200, 193, 0.72)'
 
   const backgroundImage = mode === 'dots'
     ? `radial-gradient(circle, ${dotColor} 1px, transparent 1.2px)`
@@ -92,45 +92,12 @@ function CanvasBackground() {
         position: 'absolute',
         inset: 0,
         pointerEvents: 'none',
-        backgroundColor: 'var(--tl-color-background, #fff)',
+        backgroundColor: '#FAF9F6',
         backgroundImage,
         backgroundSize,
         backgroundPosition,
       }}
     />
-  )
-}
-
-function CanvasBackgroundPicker({
-  mode,
-  onChange,
-}: {
-  mode: CanvasBackgroundMode
-  onChange: (mode: CanvasBackgroundMode) => void
-}) {
-  const options: Array<{ value: CanvasBackgroundMode; label: string }> = [
-    { value: 'plain', label: 'Plain whiteboard' },
-    { value: 'dots', label: 'Dots' },
-    { value: 'grid', label: 'Grid' },
-  ]
-
-  return (
-    <div className="canvas-background-control" role="group" aria-label="Canvas background">
-      <span className="canvas-background-label">Background</span>
-      {options.map((option) => (
-        <button
-          key={option.value}
-          className="canvas-background-option"
-          type="button"
-          aria-label={option.label}
-          aria-pressed={mode === option.value}
-          title={option.label}
-          onClick={() => onChange(option.value)}
-        >
-          <span className={'canvas-background-preview preview-' + option.value} aria-hidden="true" />
-        </button>
-      ))}
-    </div>
   )
 }
 
@@ -188,6 +155,23 @@ const multiplayerAssets: TLAssetStore = {
   resolve(asset) {
     return asset.props.src
   },
+}
+
+function VellumMark({ large = false }: { large?: boolean }) {
+  return (
+    <span className={'vellum-mark' + (large ? ' is-large' : '')} aria-hidden="true">
+      <svg viewBox="0 0 32 32" focusable="false">
+        <path d="M7 4.5h12l6 6v17H7z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="M19 4.5v6h6" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d="m10.5 22.5 9.2-9.2 3.1 3.1-9.2 9.2-4.1 1z" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx="20.6" cy="10.1" r="2.1" fill="#D95D39" />
+      </svg>
+    </span>
+  )
+}
+
+function VellumBrand({ compact = false }: { compact?: boolean }) {
+  return <span className={'vellum-brand' + (compact ? ' is-compact' : '')}><VellumMark /><span className="vellum-wordmark">VELLUM</span></span>
 }
 
 function LoadingScreen({ message = 'Opening workspace…' }: { message?: string }) {
@@ -250,18 +234,22 @@ function AuthScreen({
 
   return (
     <main className="auth-screen">
+      <header className="auth-topbar">
+        <div className="auth-brand-pill"><VellumBrand /></div>
+        <span className="auth-version">WORKSPACE v2.4</span>
+      </header>
       <section className="auth-card" aria-labelledby="auth-title">
-        <div className="workspace-brand workspace-brand-auth">
-          <span className="brand-mark">TLD</span>
-          <span>Tango Lima Delta Romeo</span>
-        </div>
-        <p className="eyebrow">{isSetup ? 'FIRST RUN' : 'PRIVATE WORKSPACE'}</p>
-        <h1 id="auth-title">{isSetup ? 'Set up your workspace' : isRegister ? 'Create an account' : 'Welcome back'}</h1>
-        <p className="auth-description">
-          {isSetup
-            ? 'Create the first administrator account. Your workspace stays on your server.'
-            : 'Sign in to open your boards and project files.'}
-        </p>
+        <header className="auth-card-heading">
+          <VellumMark large />
+          <h1 id="auth-title">{isSetup ? 'SET UP VELLUM' : isRegister ? 'CREATE YOUR VELLUM ACCOUNT' : 'SIGN IN TO VELLUM'}</h1>
+          <p className="auth-description">
+            {isSetup
+              ? 'Create the first administrator account. Your workspace stays on your server.'
+              : isRegister
+                ? 'Create an account to start working together.'
+                : 'Think on paper. Ship together.'}
+          </p>
+        </header>
         {isSetup && status.setupTokenConfigured === false ? (
           <p className="form-error" role="alert">
             Initial setup is not configured. Set a SETUP_TOKEN of at least 32 characters in the server environment, then restart the service.
@@ -271,59 +259,30 @@ function AuthScreen({
           {isSetup && (
             <>
               <label htmlFor="auth-setup-token">Initial setup token</label>
-              <input
-                id="auth-setup-token"
-                type="password"
-                autoComplete="off"
-                minLength={32}
-                maxLength={128}
-                required
-                value={setupToken}
-                onChange={(event) => setSetupToken(event.target.value)}
-                aria-describedby="auth-setup-help"
-              />
-              <p id="auth-setup-help" className="field-hint">
-                Enter the SETUP_TOKEN configured on the server. It is only used to create the first administrator.
-              </p>
+              <input id="auth-setup-token" type="password" autoComplete="off" minLength={32} maxLength={128} required value={setupToken} onChange={(event) => setSetupToken(event.target.value)} aria-describedby="auth-setup-help" />
+              <p id="auth-setup-help" className="field-hint">Enter the SETUP_TOKEN configured on the server. It is only used to create the first administrator.</p>
             </>
           )}
-          <label htmlFor="auth-username">Username</label>
-          <input
-            id="auth-username"
-            autoComplete="username"
-            minLength={3}
-            maxLength={32}
-            pattern="[a-zA-Z0-9_.-]{3,32}"
-            required
-            value={username}
-            onChange={(event) => setUsername(event.target.value)}
-          />
+          <label htmlFor="auth-username">{isSetup || isRegister ? 'Username' : 'Workspace username'}</label>
+          <input id="auth-username" autoComplete="username" minLength={3} maxLength={32} pattern="[a-zA-Z0-9_.-]{3,32}" required value={username} onChange={(event) => setUsername(event.target.value)} />
           <label htmlFor="auth-password">Password</label>
-          <input
-            id="auth-password"
-            type="password"
-            autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'}
-            minLength={isSetup || isRegister ? 12 : 1}
-            maxLength={128}
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-          />
+          <input id="auth-password" type="password" autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'} minLength={isSetup || isRegister ? 12 : 1} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
           {(isSetup || isRegister) && <p className="field-hint">Use 12–128 characters. Usernames may contain letters, numbers, dots, underscores, and hyphens.</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="workspace-primary-button auth-submit" type="submit" disabled={busy || (isSetup && status.setupTokenConfigured === false)}>
-            {busy ? 'Please wait…' : isSetup ? 'Create administrator' : isRegister ? 'Create account' : 'Sign in'}
+            {busy ? 'Please wait…' : isSetup ? 'Create administrator' : isRegister ? 'Create account' : 'Sign in to workspace'}
+            {!busy && !isSetup && !isRegister && <span aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>}
           </button>
         </form>
         {!status.setupRequired && status.registrationEnabled && (
           <p className="auth-switch">
-            {isRegister ? 'Already have an account?' : 'Need an account?'}{' '}
+            {isRegister ? 'Already have an account?' : 'New to Vellum?'}{' '}
             <button type="button" className="text-button" onClick={() => { setError(''); setMode(isRegister ? 'login' : 'register') }}>
-              {isRegister ? 'Sign in' : 'Register'}
+              {isRegister ? 'Sign in' : 'Create an account'}
             </button>
           </p>
         )}
-        <p className="auth-footnote">Self-hosted · Your boards and files stay on your server</p>
+        <p className="auth-footnote"><span>Sketch, organize files &amp; ship together~</span><span>Vellum · Self-hosted</span></p>
       </section>
     </main>
   )
@@ -392,6 +351,7 @@ function FileExplorer({
   onAddToBoard?: (path: string) => void
 }) {
   const [expanded, setExpanded] = useState<Set<string>>(() => new Set(['']))
+  const [filter, setFilter] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
 
   function handleUploadChange(event: ChangeEvent<HTMLInputElement>) {
@@ -406,8 +366,9 @@ function FileExplorer({
   }
 
   const renderLevel = (parent: string, depth: number): ReactNode => {
-    const children = files
-      .filter((file) => fileParent(file.path) === parent)
+    const children = filter.trim()
+      ? files.filter((file) => !file.isDirectory && file.name.toLowerCase().includes(filter.trim().toLowerCase()))
+      : files.filter((file) => fileParent(file.path) === parent)
       .sort((a, b) => Number(b.isDirectory) - Number(a.isDirectory) || a.name.localeCompare(b.name, undefined, { numeric: true }))
 
     return children.map((file) => {
@@ -493,6 +454,10 @@ function FileExplorer({
           <input ref={inputRef} type="file" multiple hidden onChange={handleUploadChange} />
         </div>
       </div>
+      <label className="explorer-filter">
+        <span className="material-symbols-outlined" aria-hidden="true">search</span>
+        <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter files…" aria-label="Filter project files" />
+      </label>
       <div className="explorer-section-label">
         <span>EXPLORER</span>
         <span>{files.filter((file) => !file.isDirectory).length} files</span>
@@ -512,68 +477,117 @@ function FileExplorer({
 
 function BoardOverview({
   boards,
+  files,
   loading,
   error,
+  search,
+  onSearchChange,
   onRefresh,
   onOpen,
   onCreate,
+  onOpenFile,
+  onOpenCanvas,
+  onOpenFiles,
+  onImportFiles,
 }: {
   boards: SavedBoard[]
+  files: ProjectFile[]
   loading: boolean
   error: string
+  search: string
+  onSearchChange: (value: string) => void
   onRefresh: () => void
   onOpen: (id: string) => void
   onCreate: () => void
+  onOpenFile: (path: string) => void
+  onOpenCanvas: () => void
+  onOpenFiles: () => void
+  onImportFiles: (files: FileList) => void
 }) {
+  const importRef = useRef<HTMLInputElement>(null)
+  const query = search.trim().toLowerCase()
+  const visibleBoards = query ? boards.filter((board) => board.name.toLowerCase().includes(query)) : boards
+  const recentFiles = [...files].filter((file) => !file.isDirectory).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())
+  const visibleFiles = query ? recentFiles.filter((file) => file.name.toLowerCase().includes(query) || file.path.toLowerCase().includes(query)) : recentFiles
+
+  function handleImport(event: ChangeEvent<HTMLInputElement>) {
+    if (event.target.files?.length) onImportFiles(event.target.files)
+    event.target.value = ''
+  }
+
   return (
-    <section className="overview-view">
-      <div className="overview-heading">
-        <div>
-          <p className="eyebrow">PROJECT WORKSPACE</p>
-          <h1>Boards</h1>
-          <p className="overview-description">A shared space for sketches, planning, and visual thinking.</p>
-        </div>
-        <button className="workspace-primary-button" type="button" onClick={onCreate}>＋ New board</button>
-      </div>
-      <div className="board-section-heading">
-        <div>
-          <h2>Your boards</h2>
-          <span>{boards.length} {boards.length === 1 ? 'board' : 'boards'} in this workspace</span>
-        </div>
-        <button className="workspace-quiet-button" type="button" onClick={onRefresh}>Refresh</button>
-      </div>
-      {loading && <p className="workspace-message">Loading boards…</p>}
-      {!loading && error && <p className="workspace-message workspace-error" role="alert">{error}</p>}
-      {!loading && !error && boards.length === 0 && (
-        <div className="overview-empty">
-          <div className="empty-board-symbol" aria-hidden="true">▧</div>
-          <h3>Start with a blank board</h3>
-          <p>Create a board for a scene, a flow, a moodboard, or whatever your project needs.</p>
-          <button className="workspace-primary-button" type="button" onClick={onCreate}>Create your first board</button>
-        </div>
-      )}
-      {!loading && !error && boards.length > 0 && (
-        <div className="workspace-board-grid">
-          {boards.map((board) => (
-            <button className="workspace-board-card" key={board.id} type="button" onClick={() => onOpen(board.id)}>
-              <span className="board-preview" aria-hidden="true">
-                <span className="preview-card preview-card-a" />
-                <span className="preview-card preview-card-b" />
-                <span className="preview-stroke preview-stroke-a" />
-                <span className="preview-stroke preview-stroke-b" />
-                <span className="preview-dot" />
-              </span>
-              <span className="workspace-board-card-footer">
-                <span>
-                  <strong>{board.name}</strong>
-                  <small>Edited {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(board.updatedAt))}</small>
-                </span>
-                <span className="board-open-icon" aria-hidden="true">↗</span>
-              </span>
+    <section className="dashboard-page">
+      <aside className="dashboard-sidebar" aria-label="Workspace overview">
+        <section className="dashboard-sidebar-section">
+          <p className="dashboard-section-label">WORKSPACE</p>
+          <div className="dashboard-stat-grid">
+            <div className="dashboard-stat-card"><strong>{boards.length}</strong><span>Active boards</span></div>
+            <div className="dashboard-stat-card"><strong>{recentFiles.length}</strong><span>Project files</span></div>
+          </div>
+        </section>
+        <section className="dashboard-sidebar-section">
+          <p className="dashboard-section-label">COLLECTIONS</p>
+          <button className="dashboard-collection is-active" type="button" onClick={onRefresh}>
+            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>All boards</span><small>{boards.length}</small>
+          </button>
+        </section>
+        <section className="dashboard-sidebar-section dashboard-recent-files">
+          <div className="dashboard-sidebar-heading"><p className="dashboard-section-label">RECENT FILES</p><button type="button" onClick={onOpenFiles}>Open editor</button></div>
+          {recentFiles.length === 0 ? <p className="dashboard-muted">Project files will appear here.</p> : recentFiles.slice(0, 6).map((file) => (
+            <button className="dashboard-recent-file" key={file.path} type="button" onClick={() => onOpenFile(file.path)} title={file.path}>
+              <span className="material-symbols-outlined" aria-hidden="true">{fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'}</span>
+              <span>{file.name}</span><small>{fileExtension(file.path).toUpperCase() || 'FILE'}</small>
             </button>
           ))}
-        </div>
-      )}
+        </section>
+        <div className="dashboard-sidebar-user"><span className="dashboard-user-avatar">V</span><span><strong>Private workspace</strong><small>Self-hosted</small></span></div>
+      </aside>
+      <div className="dashboard-main">
+        <header className="dashboard-page-heading">
+          <div><p className="eyebrow">WORKSPACE BOARDS</p><h1>Workspace boards</h1><p className="overview-description">Jump back into a collaborative canvas or open a linked project file.</p></div>
+          <div className="dashboard-heading-actions">
+            <button className="workspace-quiet-button" type="button" onClick={() => importRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload_file</span>Import file</button>
+            <button className="workspace-primary-button" type="button" onClick={onCreate}><span className="material-symbols-outlined" aria-hidden="true">add</span>New board</button>
+            <input ref={importRef} type="file" multiple hidden onChange={handleImport} />
+          </div>
+        </header>
+        {loading && <p className="workspace-message">Loading boards…</p>}
+        {!loading && error && <p className="workspace-message workspace-error" role="alert">{error}</p>}
+        {!loading && !error && (
+          <div className="dashboard-board-grid">
+            {visibleBoards.map((board) => (
+              <button className="dashboard-board-card" key={board.id} type="button" onClick={() => onOpen(board.id)}>
+                <span className="dashboard-board-preview" aria-hidden="true"><span className="dashboard-preview-frame" /><span className="dashboard-preview-note" /><span className="dashboard-preview-stroke" /></span>
+                <span className="dashboard-board-details">
+                  <span className="dashboard-board-title">{board.name}</span>
+                  <span className="dashboard-board-meta">Edited {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(board.updatedAt))}</span>
+                  <span className="dashboard-board-open">Open board <span aria-hidden="true">→</span></span>
+                </span>
+              </button>
+            ))}
+            <button className="dashboard-create-card" type="button" onClick={onCreate}>
+              <span className="dashboard-create-icon material-symbols-outlined" aria-hidden="true">add</span><strong>Create a blank board</strong><span>Start with a dotted paper canvas.</span>
+            </button>
+            {visibleBoards.length === 0 && visibleFiles.length === 0 && <div className="dashboard-empty"><h2>No matches</h2><p>Try another search, or create a new board.</p><button className="workspace-quiet-button" type="button" onClick={() => onSearchChange('')}>Clear search</button></div>}
+          </div>
+        )}
+        {visibleFiles.length > 0 && (
+          <section className="dashboard-file-section">
+            <div className="dashboard-section-heading"><h2>Recent project files</h2><button className="workspace-quiet-button" type="button" onClick={onOpenFiles}>Open file editor</button></div>
+            <div className="dashboard-file-list">{visibleFiles.slice(0, 4).map((file) => (
+              <button className="dashboard-file-row" type="button" key={file.path} onClick={() => onOpenFile(file.path)}>
+                <span className="material-symbols-outlined" aria-hidden="true">{fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'}</span>
+                <strong>{file.name}</strong><small>{file.path}</small><span>Open →</span>
+              </button>
+            ))}</div>
+          </section>
+        )}
+      </div>
+      <nav className="mobile-dashboard-nav" aria-label="Workspace views">
+        <button className="is-active" type="button" aria-current="page"><span className="material-symbols-outlined" aria-hidden="true">dashboard</span>Boards</button>
+        <button type="button" onClick={onOpenCanvas}><span className="material-symbols-outlined" aria-hidden="true">draw</span>Canvas</button>
+        <button type="button" onClick={onOpenFiles}><span className="material-symbols-outlined" aria-hidden="true">code</span>Files</button>
+      </nav>
     </section>
   )
 }
@@ -598,7 +612,7 @@ function FileEditor({
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [mode, setMode] = useState<'edit' | 'preview'>('edit')
+  const [mode, setMode] = useState<'edit' | 'split' | 'preview'>('edit')
   const [languageSupport, setLanguageSupport] = useState<LanguageSupport | null>(null)
   const isMarkdown = ['md', 'markdown'].includes(fileExtension(path))
   const isDirty = content !== savedContent
@@ -682,8 +696,9 @@ function FileEditor({
         <div className="file-editor-actions">
           {isMarkdown && (
             <div className="file-mode-switch" role="group" aria-label="Markdown view">
-              <button type="button" className={mode === 'edit' ? 'is-active' : ''} onClick={() => setMode('edit')}>Edit</button>
-              <button type="button" className={mode === 'preview' ? 'is-active' : ''} onClick={() => setMode('preview')}>Preview</button>
+              <button type="button" className={mode === 'edit' ? 'is-active' : ''} aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>Edit</button>
+              <button type="button" className={mode === 'split' ? 'is-active' : ''} aria-pressed={mode === 'split'} onClick={() => setMode('split')}>Split</button>
+              <button type="button" className={mode === 'preview' ? 'is-active' : ''} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>Preview</button>
             </div>
           )}
           <button className="workspace-primary-button save-button" type="button" disabled={!isDirty || saving || loading} onClick={() => void save()}>
@@ -692,28 +707,37 @@ function FileEditor({
         </div>
       </header>
       {error && <p className="file-editor-error" role="alert">{error}</p>}
-      <div className="file-editor-body">
+      <div className={'file-editor-body' + (isMarkdown && mode === 'split' ? ' is-split' : '')}>
         {loading ? <p className="workspace-message">Opening file…</p> : isMarkdown && mode === 'preview'
           ? <MarkdownPreview content={content} />
-          : (
-            <CodeMirror
-              value={content}
-              height="100%"
-              theme="light"
-              extensions={languageSupport ? [languageSupport] : []}
-              onChange={setContent}
-              basicSetup={{
-                lineNumbers: true,
-                foldGutter: true,
-                highlightActiveLine: true,
-                highlightActiveLineGutter: true,
-                bracketMatching: true,
-                closeBrackets: true,
-                autocompletion: true,
-              }}
-              aria-label={'Edit ' + path}
-            />
-          )}
+          : isMarkdown && mode === 'split'
+            ? (
+              <div className="file-editor-split">
+                <div className="file-editor-source">
+                  <CodeMirror
+                    value={content}
+                    height="100%"
+                    theme="light"
+                    extensions={languageSupport ? [languageSupport] : []}
+                    onChange={setContent}
+                    basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
+                    aria-label={'Edit ' + path}
+                  />
+                </div>
+                <div className="file-editor-preview"><MarkdownPreview content={content} /></div>
+              </div>
+            )
+            : (
+              <CodeMirror
+                value={content}
+                height="100%"
+                theme="light"
+                extensions={languageSupport ? [languageSupport] : []}
+                onChange={setContent}
+                basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
+                aria-label={'Edit ' + path}
+              />
+            )}
       </div>
       <footer className="file-editor-footer">
         <span>{languageDescription?.name ?? 'Plain text'}</span>
@@ -725,6 +749,7 @@ function FileEditor({
 }
 
 type WorkshopTemplateId = 'brainstorm' | 'retrospective' | 'sprint'
+
 
 const WORKSHOP_TEMPLATES: Record<WorkshopTemplateId, {
   sections: Array<{ name: string; color: 'blue' | 'green' | 'orange'; prompts: Array<{ text: string; color: 'yellow' | 'blue' | 'green' | 'orange' }> }>
@@ -752,12 +777,58 @@ const WORKSHOP_TEMPLATES: Record<WorkshopTemplateId, {
   },
 }
 
+function StudioZoomControls() {
+  const editor = useEditor()
+  const zoom = useValue('studio zoom level', () => editor.getCamera().z, [editor])
+  return (
+    <div className="studio-zoom-control" role="toolbar" aria-label="Canvas zoom">
+      <button type="button" aria-label="Zoom out" onClick={() => editor.zoomOut()}><span className="material-symbols-outlined" aria-hidden="true">remove</span></button>
+      <output>{Math.round(zoom * 100)}%</output>
+      <button type="button" aria-label="Zoom in" onClick={() => editor.zoomIn()}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
+      <span className="studio-control-divider" />
+      <button type="button" aria-label="Fit board to view" onClick={() => editor.zoomToFit({ animation: { duration: 220 } })}><span className="material-symbols-outlined" aria-hidden="true">fit_screen</span></button>
+    </div>
+  )
+}
+
 function BoardEditor({
   roomId,
+  username,
+  boards,
+  files,
+  filesLoading,
+  filesError,
+  activeDirectory,
+  onDirectoryChange,
+  onOpenBoard,
+  onOpenFile,
+  onUploadFiles,
+  onCreateFile,
+  onCreateFolder,
+  onDeleteFile,
+  onAddFileToBoard,
+  chatOpen,
+  onToggleChat,
   onCopyLink,
   onInsertFileReady,
 }: {
   roomId: string
+  username: string
+  boards: SavedBoard[]
+  files: ProjectFile[]
+  filesLoading: boolean
+  filesError: string
+  activeDirectory: string
+  onDirectoryChange: (path: string) => void
+  onOpenBoard: (id: string) => void
+  onOpenFile: (path: string) => void
+  onUploadFiles: (incoming: FileList | File[], directory: string) => void
+  onCreateFile: () => void
+  onCreateFolder: () => void
+  onDeleteFile: (path: string) => void
+  onAddFileToBoard: (path: string) => void
+  chatOpen: boolean
+  onToggleChat: () => void
   onCopyLink: () => void
   onInsertFileReady: (handler: BoardFileInsertHandler | null) => void
 }) {
@@ -777,21 +848,46 @@ function BoardEditor({
   const [dropActive, setDropActive] = useState(false)
   const [dropError, setDropError] = useState('')
   const [backgroundMode, setBackgroundMode] = useState<CanvasBackgroundMode>(() => readCanvasBackground(roomId))
+  const [filesPanelOpen, setFilesPanelOpen] = useState(() => window.innerWidth >= 1500 && window.innerWidth / Math.max(window.innerHeight, 1) > 1.72)
+  const [boardMenuOpen, setBoardMenuOpen] = useState(false)
+  const [studioMode, setStudioMode] = useState<'contribute' | 'create' | 'present'>('create')
   const pluginProps = useMemo(() => getPluginProps(), [])
   const editorComponents = useMemo(
-    () => ({ ...(pluginProps.components ?? {}), Background: CanvasBackground, Grid: null }),
+    () => ({
+      ...(pluginProps.components ?? {}),
+      Background: CanvasBackground,
+      Grid: null,
+      // Keep the SDK's native tool overflow, QuickActions, and StylePanel.
+      // Hide only controls replaced by the surrounding Vellum workspace.
+      MainMenu: null,
+      PageMenu: null,
+      NavigationPanel: null,
+      Minimap: null,
+      DebugMenu: null,
+      DebugPanel: null,
+      SharePanel: null,
+      CursorChatBubble: null,
+      PeopleMenu: null,
+    }),
     [pluginProps]
   )
+  const currentBoard = boards.find((board) => board.id === roomId)
+  const boardTitle = currentBoard?.name ?? ('Board ' + roomId.slice(0, 6))
+
   const onMount = useCallback((editor: Editor) => {
     editorRef.current = editor
     mountPlugins(editor)
+    editor.setStyleForNextShapes(DefaultColorStyle, 'green')
+    editor.setStyleForNextShapes(DefaultFontStyle, 'draw')
+  }, [])
+
+  const selectTool = useCallback((tool: string) => {
+    editorRef.current?.setCurrentTool(tool)
   }, [])
 
   useEffect(() => {
     if (!timerRunning) return
-    const interval = window.setInterval(() => {
-      setTimerRemaining((current) => Math.max(0, current - 1))
-    }, 1000)
+    const interval = window.setInterval(() => setTimerRemaining((current) => Math.max(0, current - 1)), 1000)
     return () => window.clearInterval(interval)
   }, [timerRunning])
 
@@ -803,7 +899,7 @@ function BoardEditor({
     try {
       window.localStorage.setItem(CANVAS_BACKGROUND_STORAGE_KEY + roomId, backgroundMode)
     } catch {
-      // The setting still applies for this open board if storage is unavailable.
+      // Keep the active board preference even when storage is unavailable.
     }
   }, [backgroundMode, roomId])
 
@@ -832,30 +928,6 @@ function BoardEditor({
     return editor.screenToPage(screenPoint)
   }, [])
 
-  const addStickyNote = useCallback(() => {
-    const editor = editorRef.current
-    if (!editor) return
-    const point = getCanvasCenter(editor)
-    const noteId = createShapeId()
-    editor.createShape({
-      id: noteId,
-      type: 'note',
-      x: point.x - 100,
-      y: point.y - 90,
-      props: {
-        color: 'yellow',
-        labelColor: 'black',
-        richText: toRichText('Add your idea…'),
-        size: 'm',
-        font: 'sans',
-        align: 'middle',
-        verticalAlign: 'middle',
-      },
-    })
-    editor.select(noteId)
-    startEditingShapeWithRichText(editor, noteId)
-  }, [getCanvasCenter])
-
   const addSectionFrame = useCallback(() => {
     const editor = editorRef.current
     if (!editor) return
@@ -866,7 +938,7 @@ function BoardEditor({
       type: 'frame',
       x: point.x - 360,
       y: point.y - 220,
-      props: { w: 720, h: 440, name: 'New section', color: 'blue' },
+      props: { w: 720, h: 440, name: 'New section', color: 'green' },
     })
     editor.select(frameId)
   }, [getCanvasCenter])
@@ -882,7 +954,6 @@ function BoardEditor({
     const totalWidth = template.sections.length * frameWidth + (template.sections.length - 1) * frameGap
     const startX = point.x - totalWidth / 2
     const startY = point.y - frameHeight / 2
-
     template.sections.forEach((section, index) => {
       const frameId = createShapeId()
       editor.createShape({
@@ -892,7 +963,6 @@ function BoardEditor({
         y: startY,
         props: { w: frameWidth, h: frameHeight, name: section.name, color: section.color },
       })
-
       section.prompts.forEach((prompt, promptIndex) => {
         editor.createShape({
           id: createShapeId(),
@@ -905,14 +975,13 @@ function BoardEditor({
             labelColor: 'black',
             richText: toRichText(prompt.text),
             size: 'm',
-            font: 'sans',
+            font: 'draw',
             align: 'middle',
             verticalAlign: 'middle',
           },
         })
       })
     })
-
     setTemplatesOpen(false)
     editor.zoomToFit({ animation: { duration: 240 } })
   }, [getCanvasCenter])
@@ -923,8 +992,7 @@ function BoardEditor({
     setTimerRunning(false)
   }, [])
 
-  const formattedTimer = String(Math.floor(timerRemaining / 60)).padStart(2, '0') + ':' +
-    String(timerRemaining % 60).padStart(2, '0')
+  const formattedTimer = String(Math.floor(timerRemaining / 60)).padStart(2, '0') + ':' + String(timerRemaining % 60).padStart(2, '0')
 
   const handleCanvasDrop = useCallback((event: DragEvent<HTMLDivElement>) => {
     const localFiles = Array.from(event.dataTransfer.files)
@@ -950,23 +1018,20 @@ function BoardEditor({
     const editor = editorRef.current
     if (!editor) return
     const dropPoint = editor.screenToPage({ x: event.clientX, y: event.clientY })
-
     void (async () => {
       try {
         const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
         if (!response.ok) throw new Error('Unable to load the project file.')
         const blob = await response.blob()
         const fileName = path.split('/').at(-1) ?? 'project-file'
-        const point = dropPoint
         const extension = fileExtension(path)
         if (['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov'].includes(extension)) {
           const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
-          await editor.putExternalContent({ type: 'files', files: [file], point })
+          await editor.putExternalContent({ type: 'files', files: [file], point: dropPoint })
         } else if (isTextFile(path)) {
-          const text = await blob.text()
-          await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + text, point })
+          await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + await blob.text(), point: dropPoint })
         } else {
-          await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point })
+          await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point: dropPoint })
         }
         setDropError('')
       } catch (cause) {
@@ -974,19 +1039,18 @@ function BoardEditor({
       }
     })()
   }, [])
+
   const addProjectFileToCanvas = useCallback(async (path: string) => {
     const editor = editorRef.current
     if (!editor) {
       setDropError('The board is still starting. Try again in a moment.')
       return
     }
-
     const bounds = stageRef.current?.getBoundingClientRect()
     const screenPoint = bounds
       ? { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 }
       : { x: window.innerWidth / 2, y: window.innerHeight / 2 }
     const point = editor.screenToPage(screenPoint)
-
     try {
       const response = await fetch('/api/files/download?path=' + encodeURIComponent(path))
       if (!response.ok) throw new Error('Unable to load the project file.')
@@ -997,8 +1061,7 @@ function BoardEditor({
         const file = new File([blob], fileName, { type: blob.type || 'application/octet-stream' })
         await editor.putExternalContent({ type: 'files', files: [file], point })
       } else if (isTextFile(path)) {
-        const text = await blob.text()
-        await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + text, point })
+        await editor.putExternalContent({ type: 'text', text: fileName + '\n\n' + await blob.text(), point })
       } else {
         await editor.putExternalContent({ type: 'text', text: 'Project file: ' + path, point })
       }
@@ -1013,25 +1076,19 @@ function BoardEditor({
     return () => onInsertFileReady(null)
   }, [addProjectFileToCanvas, onInsertFileReady])
 
-
   if (licenseKey === null) return <div className="canvas-loading">Starting your board…</div>
   if (configFailed && import.meta.env.PROD) {
     return <div className="canvas-state"><h2>Server configuration unavailable</h2><p>Check that the Node server is running, then reload this page.</p></div>
   }
-  // Match tldraw's own development-mode detection: HTTP origins are treated
-  // as development (including private LAN URLs); HTTPS requires a key unless
-  // the browser is using a loopback hostname.
-  const keylessDevelopmentMode =
-    !licenseKey &&
-    isTldrawDevelopmentContext(window.location.protocol, window.location.hostname)
+  const keylessDevelopmentMode = !licenseKey && isTldrawDevelopmentContext(window.location.protocol, window.location.hostname)
   if (!licenseKey && import.meta.env.PROD && !keylessDevelopmentMode) {
-    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Production use over HTTPS on this hostname requires a valid tldraw license key. Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the tldraw license information</a></div>
+    return <div className="canvas-state"><h2>tldraw license key required</h2><p>Production use over HTTPS on this hostname requires a valid tldraw license key. Add TLDRAW_LICENSE_KEY to your server environment and restart the container.</p><a href="https://tldraw.dev/community/license" target="_blank" rel="noreferrer">Read the official tldraw license information</a></div>
   }
 
   return (
     <div
       ref={stageRef}
-      className={'canvas-stage' + (dropActive ? ' is-file-drop-active' : '')}
+      className={'canvas-stage studio-canvas' + (dropActive ? ' is-file-drop-active' : '') + (filesPanelOpen ? ' has-files-panel' : '')}
       onDragOver={(event) => {
         if (Array.from(event.dataTransfer.types).some((type) => type === FILE_DRAG_TYPE || type === 'Files')) {
           event.preventDefault()
@@ -1044,92 +1101,129 @@ function BoardEditor({
       }}
       onDrop={handleCanvasDrop}
     >
-      {keylessDevelopmentMode && (
-        <div className="canvas-license-note" role="status">
-          Local preview · production deployments require a valid tldraw license key.
-        </div>
-      )}
       <CanvasBackgroundContext.Provider value={backgroundMode}>
-        <Tldraw
-          {...pluginProps}
-          components={editorComponents}
-          store={store}
-          onMount={onMount}
-          licenseKey={licenseKey || undefined}
-        />
+        <Tldraw {...pluginProps} components={editorComponents} store={store} onMount={onMount} licenseKey={licenseKey || undefined}>
+          <StudioZoomControls />
+        </Tldraw>
       </CanvasBackgroundContext.Provider>
+      {keylessDevelopmentMode && <div className="canvas-license-note" role="status">Local preview · production deployments require a valid tldraw license key.</div>}
       {dropActive && <div className="canvas-drop-overlay" aria-hidden="true"><span>Drop into board</span></div>}
       {dropError && <div className="workspace-toast" role="status">{dropError}</div>}
-      <CanvasBackgroundPicker mode={backgroundMode} onChange={setBackgroundMode} />
-      <div className="canvas-workshop-tools" role="toolbar" aria-label="Workshop tools" onKeyDown={(event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); setTemplatesOpen(false); setTimerOpen(false) } }}>
-        <button className="canvas-tool-primary" type="button" onClick={addStickyNote}>＋ Sticky note</button>
-        <button type="button" onClick={addSectionFrame}>▣ Section</button>
-        <div className="canvas-tool-menu">
-          <button type="button" aria-expanded={templatesOpen} aria-controls="template-popover" onClick={() => { setTemplatesOpen((value) => !value); setTimerOpen(false) }}>Templates ▾</button>
-          {templatesOpen && (
-            <div id="template-popover" className="canvas-tool-popover template-popover">
-              <p className="eyebrow">START WITH A WORKSHOP</p>
-              <button type="button" onClick={() => addWorkshopTemplate('brainstorm')}>
-                <strong>Brainstorm</strong>
-                <span>Collect ideas, questions, and constraints.</span>
-              </button>
-              <button type="button" onClick={() => addWorkshopTemplate('retrospective')}>
-                <strong>Retrospective</strong>
-                <span>Reflect, improve, and choose next actions.</span>
-              </button>
-              <button type="button" onClick={() => addWorkshopTemplate('sprint')}>
-                <strong>Sprint planning</strong>
-                <span>Align goals, tasks, and risks.</span>
-              </button>
-            </div>
-          )}
-        </div>
-        <button type="button" onClick={() => editorRef.current?.zoomToFit({ animation: { duration: 240 } })}>Fit board</button>
-        <div className="canvas-tool-menu">
-          <button type="button" aria-expanded={timerOpen} aria-controls="timer-popover" onClick={() => { setTimerOpen((value) => !value); setTemplatesOpen(false) }}>
-            Timer {timerRunning ? '· ' + formattedTimer : ''}
-          </button>
-          {timerOpen && (
-            <section id="timer-popover" className="canvas-tool-popover timer-popover" aria-label="Session timer">
-              <div className="timer-popover-heading">
-                <div>
-                  <strong>Session timer</strong>
-                  <span>Local to this device</span>
-                </div>
-                <output aria-live="off">{formattedTimer}</output>
-              </div>
-              <div className="timer-presets" aria-label="Timer duration">
-                {[5, 10, 15].map((minutes) => (
-                  <button
-                    key={minutes}
-                    type="button"
-                    className={timerMinutes === minutes ? 'is-selected' : ''}
-                    aria-pressed={timerMinutes === minutes}
-                    onClick={() => setTimerPreset(minutes)}
-                  >
-                    {minutes} min
+
+      <header className="studio-canvas-header">
+        <div className="studio-header-pill studio-header-left">
+          <div className="studio-board-switcher">
+            <button type="button" className="studio-board-trigger" aria-expanded={boardMenuOpen} onClick={() => setBoardMenuOpen((value) => !value)}>
+              <VellumMark /><span>{boardTitle}</span>
+              <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+            </button>
+            {boardMenuOpen && (
+              <div className="studio-board-menu">
+                <p className="dashboard-section-label">BOARDS</p>
+                {boards.map((board) => (
+                  <button key={board.id} type="button" className={board.id === roomId ? 'is-current' : ''} onClick={() => { setBoardMenuOpen(false); onOpenBoard(board.id) }}>
+                    <span className="sidebar-board-dot" aria-hidden="true" />{board.name}
                   </button>
                 ))}
-              </div>
-              <div className="timer-actions">
-                <button type="button" className="timer-start" disabled={timerRemaining === 0} onClick={() => setTimerRunning((value) => !value)}>
-                  {timerRunning ? 'Pause' : 'Start'}
+                <button type="button" className="studio-board-new" onClick={() => { setBoardMenuOpen(false); onOpenBoard(uniqueId()) }}>
+                  <span className="material-symbols-outlined" aria-hidden="true">add</span>New board
                 </button>
-                <button type="button" onClick={() => { setTimerRunning(false); setTimerRemaining(timerMinutes * 60) }}>Reset</button>
               </div>
-            </section>
-          )}
+            )}
+          </div>
+          <span className="studio-header-separator" />
+          <button type="button" className={'studio-header-action' + (filesPanelOpen ? ' is-selected' : '')} aria-pressed={filesPanelOpen} onClick={() => setFilesPanelOpen((value) => !value)}>
+            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>Files</span>
+          </button>
+          <span className="studio-header-separator" />
+          <button type="button" className="studio-icon-button" title="Undo · Ctrl/⌘ Z" aria-label="Undo" onClick={() => editorRef.current?.undo()}><span className="material-symbols-outlined" aria-hidden="true">undo</span></button>
+          <button type="button" className="studio-icon-button" title="Redo · Ctrl/⌘ Shift Z" aria-label="Redo" onClick={() => editorRef.current?.redo()}><span className="material-symbols-outlined" aria-hidden="true">redo</span></button>
+          <span className="studio-header-separator" />
+          <div className="studio-background-switch" role="group" aria-label="Canvas background">
+            <button type="button" aria-label="Plain canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}><span className="material-symbols-outlined" aria-hidden="true">check_box_outline_blank</span></button>
+            <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}><span className="material-symbols-outlined" aria-hidden="true">grain</span></button>
+            <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}><span className="material-symbols-outlined" aria-hidden="true">grid_on</span></button>
+          </div>
         </div>
+
+        <nav className="studio-header-pill studio-mode-switch" aria-label="Canvas mode">
+          <button type="button" className={studioMode === 'contribute' ? 'is-active' : ''} aria-pressed={studioMode === 'contribute'} onClick={() => { setStudioMode('contribute'); if (!chatOpen) onToggleChat() }}>
+            <span className="material-symbols-outlined" aria-hidden="true">chat_bubble_outline</span>Contribute
+          </button>
+          <button type="button" className={studioMode === 'create' ? 'is-active' : ''} aria-pressed={studioMode === 'create'} onClick={() => { setStudioMode('create'); selectTool('select') }}>
+            <span className="material-symbols-outlined" aria-hidden="true">edit</span>Create
+          </button>
+          <button type="button" className={studioMode === 'present' ? 'is-active' : ''} aria-pressed={studioMode === 'present'} onClick={() => { setStudioMode('present'); editorRef.current?.zoomToFit({ animation: { duration: 220 } }); selectTool('hand') }}>
+            <span className="material-symbols-outlined" aria-hidden="true">play_arrow</span>Present
+          </button>
+        </nav>
+
+        <div className="studio-header-pill studio-header-right">
+          <div className="studio-presence" aria-label={'Signed in as ' + username}>
+            <span className="studio-avatar is-current" title={username}>{username.slice(0, 1).toUpperCase()}</span>
+          </div>
+          <span className="studio-header-separator" />
+          <button type="button" className={'studio-header-action' + (chatOpen ? ' is-selected' : '')} aria-label="Toggle team chat" aria-pressed={chatOpen} onClick={onToggleChat}>
+            <span className="material-symbols-outlined" aria-hidden="true">forum</span><span>Chat</span>
+          </button>
+          <button type="button" id="share-btn" className="studio-share-button" onClick={onCopyLink}>
+            <span className="material-symbols-outlined" aria-hidden="true">person_add</span><span>Share</span>
+          </button>
+        </div>
+      </header>
+
+      <div className="studio-mobile-background-switch studio-background-switch" role="group" aria-label="Canvas background">
+        <button type="button" aria-label="Plain canvas" aria-pressed={backgroundMode === 'plain'} onClick={() => setBackgroundMode('plain')}><span className="material-symbols-outlined" aria-hidden="true">check_box_outline_blank</span></button>
+        <button type="button" aria-label="Dotted canvas" aria-pressed={backgroundMode === 'dots'} onClick={() => setBackgroundMode('dots')}><span className="material-symbols-outlined" aria-hidden="true">grain</span></button>
+        <button type="button" aria-label="Grid canvas" aria-pressed={backgroundMode === 'grid'} onClick={() => setBackgroundMode('grid')}><span className="material-symbols-outlined" aria-hidden="true">grid_on</span></button>
       </div>
+
+      {filesPanelOpen && (
+        <div className="studio-file-browser">
+          {filesLoading && files.length === 0 ? <p className="explorer-loading">Loading files…</p> :
+           filesError ? <div className="explorer-load-error"><p>{filesError}</p><button type="button" onClick={() => window.location.reload()}>Retry</button></div> :
+           <FileExplorer
+             files={files}
+             selectedPath={null}
+             activeDirectory={activeDirectory}
+             onSelect={onOpenFile}
+             onDirectoryChange={onDirectoryChange}
+             onUpload={onUploadFiles}
+             onCreateFile={onCreateFile}
+             onCreateFolder={onCreateFolder}
+             onDelete={onDeleteFile}
+             onAddToBoard={onAddFileToBoard}
+           />}
+        </div>
+      )}
+
+
       <div className="canvas-quick-actions">
-        <button type="button" onClick={returnToBoards}>All boards</button>
-        <button type="button" onClick={onCopyLink}>Share board</button>
-        <button type="button" onClick={() => openBoard(uniqueId())}>New board</button>
+        <button type="button" onClick={addSectionFrame}>Section</button>
+        <button type="button" onClick={() => setTemplatesOpen((value) => !value)}>Templates</button>
+        <button type="button" onClick={() => setTimerOpen((value) => !value)}>Timer {timerRunning ? formattedTimer : ''}</button>
       </div>
+      {templatesOpen && (
+        <div className="studio-templates-menu">
+          <p className="dashboard-section-label">WORKSHOP STARTERS</p>
+          <button type="button" onClick={() => addWorkshopTemplate('brainstorm')}>Brainstorm</button>
+          <button type="button" onClick={() => addWorkshopTemplate('retrospective')}>Retrospective</button>
+          <button type="button" onClick={() => addWorkshopTemplate('sprint')}>Sprint planning</button>
+        </div>
+      )}
+      {timerOpen && (
+        <section className="studio-timer-menu" aria-label="Session timer">
+          <strong>Session timer</strong><output>{formattedTimer}</output>
+          <div className="timer-presets">{[5, 10, 15].map((minutes) => <button key={minutes} type="button" aria-pressed={timerMinutes === minutes} className={timerMinutes === minutes ? 'is-selected' : ''} onClick={() => setTimerPreset(minutes)}>{minutes} min</button>)}</div>
+          <div className="timer-actions">
+            <button type="button" disabled={timerRemaining === 0} onClick={() => setTimerRunning((value) => !value)}>{timerRunning ? 'Pause' : 'Start'}</button>
+            <button type="button" onClick={() => { setTimerRunning(false); setTimerRemaining(timerMinutes * 60) }}>Reset</button>
+          </div>
+        </section>
+      )}
     </div>
   )
 }
-
 
 function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
   const [messages, setMessages] = useState<ChatMessage[]>([])
@@ -1313,7 +1407,7 @@ function WorkspaceDock({
 
 function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void }) {
   const roomId = getRoomId()
-  const [explorerOpen, setExplorerOpen] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
+  const [explorerOpen, setExplorerOpen] = useState(false)
   const [files, setFiles] = useState<ProjectFile[]>([])
   const [boards, setBoards] = useState<SavedBoard[]>([])
   const [filesLoading, setFilesLoading] = useState(true)
@@ -1322,8 +1416,9 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
   const [boardsError, setBoardsError] = useState('')
   const [selectedFile, setSelectedFile] = useState<string | null>(null)
   const [activeDirectory, setActiveDirectory] = useState('')
-  const [dockOpen, setDockOpen] = useState(() => window.matchMedia('(min-width: 1181px)').matches)
+  const [dockOpen, setDockOpen] = useState(() => Boolean(roomId) && window.matchMedia('(min-width: 1181px)').matches)
   const [notice, setNotice] = useState('')
+  const [dashboardSearch, setDashboardSearch] = useState('')
   const fileInsertHandler = useRef<BoardFileInsertHandler | null>(null)
   const explorerTriggerRef = useRef<HTMLButtonElement | null>(null)
   const chatTriggerRef = useRef<HTMLButtonElement | null>(null)
@@ -1547,129 +1642,169 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     return () => window.removeEventListener('keydown', handleWorkspaceKeyDown)
   }, [createBoard, dockOpen, explorerOpen])
 
+  const openFirstBoard = useCallback(() => {
+    if (boards[0]) openBoard(boards[0].id)
+    else createBoard()
+  }, [boards, createBoard])
+
+  const openFirstFile = useCallback(() => {
+    const first = [...files]
+      .filter((file) => !file.isDirectory)
+      .sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0]
+    if (first) openFile(first.path)
+    else setExplorerOpen(true)
+  }, [files, openFile])
+
   return (
-    <><a className="workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
-    <div className={'workspace-shell' + (dockOpen ? ' is-dock-open' : ' is-dock-closed')}>
-      {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file browser" onClick={() => setExplorerOpen(false)} />}
-      <aside id="workspace-sidebar" className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and files">
-        <div className="sidebar-brand">
-          <span className="brand-mark">TLD</span>
-          <span>Tango Lima Delta Romeo</span>
-        </div>
-        <nav className="sidebar-navigation" aria-label="Main navigation">
-          <button type="button" className="sidebar-nav-item" onClick={returnToBoards}>
-            <span aria-hidden="true">▦</span> All boards
-          </button>
-          <button type="button" className="sidebar-nav-item" aria-keyshortcuts="Control+Alt+F Meta+Alt+F" title="Open files · Ctrl/⌘+Alt+F" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>
-            <span aria-hidden="true">▤</span> Project files
-          </button>
-          <button type="button" className="sidebar-nav-item" aria-expanded={dockOpen} aria-controls="workspace-chat-panel" aria-keyshortcuts="Control+Alt+C Meta+Alt+C" title="Toggle chat · Ctrl/⌘+Alt+C" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
-            <span aria-hidden="true">◌</span> Team chat
-          </button>
-        </nav>
-        <div className="sidebar-board-section">
-          <div className="sidebar-section-heading">
-            <span>BOARDS</span>
-            <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}>＋</button>
-          </div>
-          {boardsLoading && boards.length === 0 ? (
-            <p className="sidebar-list-state">Loading boards…</p>
-          ) : boardsError ? (
-            <button type="button" className="sidebar-list-state sidebar-list-retry" onClick={() => void refreshBoards()}>Retry loading boards</button>
-          ) : boards.length === 0 ? (
-            <p className="sidebar-list-state">Your boards will appear here.</p>
-          ) : (
-            <div className="sidebar-board-list">
-              {boards.slice(0, 40).map((board) => (
-                <button
-                  key={board.id}
-                  type="button"
-                  className={'sidebar-board-item' + (roomId === board.id ? ' is-current' : '')}
-                  onClick={() => openBoard(board.id)}
-                  title={board.name}
-                >
-                  <span className="sidebar-board-dot" aria-hidden="true" />
-                  <span>{board.name}</span>
-                </button>
-              ))}
+    <>
+      <a className="workspace-skip-link" href="#workspace-content">Skip to workspace content</a>
+      <div className={'workspace-shell ' + (roomId ? 'is-board-view' : selectedFile ? 'is-file-view' : 'is-dashboard') + (dockOpen ? ' is-dock-open' : ' is-dock-closed')}>
+        {explorerOpen && <button className="workspace-backdrop" type="button" aria-label="Close file browser" onClick={() => setExplorerOpen(false)} />}
+        <aside id="workspace-sidebar" className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and project files">
+          <div className="sidebar-brand"><VellumBrand /></div>
+          <nav className="sidebar-navigation" aria-label="Main navigation">
+            <button type="button" className="sidebar-nav-item" onClick={returnToBoards}><span className="material-symbols-outlined" aria-hidden="true">dashboard</span>Dashboard</button>
+            <button type="button" className="sidebar-nav-item" onClick={openFirstBoard}><span className="material-symbols-outlined" aria-hidden="true">draw</span>Canvas</button>
+            <button type="button" className="sidebar-nav-item" onClick={openFirstFile}><span className="material-symbols-outlined" aria-hidden="true">code</span>File editor</button>
+          </nav>
+          <div className="sidebar-board-section">
+            <div className="sidebar-section-heading">
+              <span>BOARDS</span>
+              <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}>＋</button>
             </div>
-          )}
-        </div>
-        {filesLoading && files.length === 0 ? (
-          <div className="explorer-loading">Loading files…</div>
-        ) : filesError ? (
-          <div className="explorer-load-error">
-            <p>{filesError}</p>
-            <button type="button" onClick={() => void refreshFiles()}>Retry</button>
+            {boardsLoading && boards.length === 0 ? (
+              <p className="sidebar-list-state">Loading boards…</p>
+            ) : boardsError ? (
+              <button type="button" className="sidebar-list-state sidebar-list-retry" onClick={() => void refreshBoards()}>Retry loading boards</button>
+            ) : boards.length === 0 ? (
+              <p className="sidebar-list-state">Your boards will appear here.</p>
+            ) : (
+              <div className="sidebar-board-list">
+                {boards.slice(0, 40).map((board) => (
+                  <button key={board.id} type="button" className={'sidebar-board-item' + (roomId === board.id ? ' is-current' : '')} onClick={() => openBoard(board.id)} title={board.name}>
+                    <span className="sidebar-board-dot" aria-hidden="true" /><span>{board.name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
-        ) : (
-          <FileExplorer
-            files={files}
-            selectedPath={selectedFile}
-            activeDirectory={activeDirectory}
-            onSelect={openFile}
-            onDirectoryChange={setActiveDirectory}
-            onUpload={(incoming, directory) => void uploadFiles(incoming, directory)}
-            onCreateFile={() => void createFile()}
-            onCreateFolder={() => void createFolder()}
-            onDelete={(path) => void deleteFile(path)}
-            onAddToBoard={roomId ? addFileToBoard : undefined}
-          />
-        )}
-        <div className="sidebar-user">
-          <span className="user-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
-          <span className="sidebar-username">{user.username}</span>
-          <button type="button" onClick={() => void handleLogout()}>Sign out</button>
-        </div>
-      </aside>
-
-      <div className="workspace-main">
-        <header className="workspace-topbar">
-          <button ref={explorerTriggerRef} className="mobile-explorer-toggle" type="button" aria-label="Open file browser" aria-expanded={explorerOpen} aria-controls="workspace-sidebar" aria-keyshortcuts="Control+Alt+F Meta+Alt+F" title="Open files · Ctrl/⌘+Alt+F" onClick={() => { setDockOpen(false); setExplorerOpen(true) }}>☰</button>
-          <div className="workspace-breadcrumb">
-            <span>Workspace</span>
-            <span className="breadcrumb-separator">/</span>
-            <strong>{roomId ? 'Board ' + roomId.slice(0, 6) : selectedFile ?? 'Boards'}</strong>
-          </div>
-          <div className="workspace-topbar-actions">
-            {roomId && <button className="workspace-quiet-button" type="button" onClick={returnToBoards}>All boards</button>}
-            {!roomId && selectedFile && <button className="workspace-quiet-button mobile-back-to-boards" type="button" onClick={() => setSelectedFile(null)}>Back to boards</button>}
-            <button ref={chatTriggerRef} className="workspace-quiet-button workspace-panel-toggle mobile-chat-toggle" type="button" aria-expanded={dockOpen} aria-controls="workspace-chat-panel" aria-keyshortcuts="Control+Alt+C Meta+Alt+C" title="Toggle chat · Ctrl/⌘+Alt+C" onClick={() => { setExplorerOpen(false); setDockOpen((value) => !value) }}>
-              {dockOpen ? 'Hide chat' : 'Chat'}
-            </button>
-            <button className="workspace-quiet-button mobile-account-action" type="button" onClick={() => void handleLogout()}>Sign out</button>
-            <button className="workspace-primary-button topbar-new-board" type="button" aria-keyshortcuts="Control+Alt+N Meta+Alt+N" title="New board · Ctrl/⌘+Alt+N" onClick={createBoard}>＋ New board</button>
-          </div>
-        </header>
-
-        <main id="workspace-content" tabIndex={-1} className="workspace-content">
-          {roomId ? (
-            <BoardEditor roomId={roomId} onCopyLink={copyBoardLink} onInsertFileReady={registerFileInsertHandler} />
-          ) : selectedFile ? (
-            <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
+          {filesLoading && files.length === 0 ? (
+            <div className="explorer-loading">Loading files…</div>
+          ) : filesError ? (
+            <div className="explorer-load-error"><p>{filesError}</p><button type="button" onClick={() => void refreshFiles()}>Retry</button></div>
           ) : (
-            <BoardOverview
-              boards={boards}
-              loading={boardsLoading}
-              error={boardsError}
-              onRefresh={() => void refreshBoards()}
-              onOpen={openBoard}
-              onCreate={createBoard}
+            <FileExplorer
+              files={files}
+              selectedPath={selectedFile}
+              activeDirectory={activeDirectory}
+              onSelect={openFile}
+              onDirectoryChange={setActiveDirectory}
+              onUpload={(incoming, directory) => void uploadFiles(incoming, directory)}
+              onCreateFile={() => void createFile()}
+              onCreateFolder={() => void createFolder()}
+              onDelete={(path) => void deleteFile(path)}
+              onAddToBoard={roomId ? addFileToBoard : undefined}
             />
           )}
-        </main>
-      </div>
+          <div className="sidebar-user">
+            <span className="user-avatar" aria-hidden="true">{user.username.slice(0, 1).toUpperCase()}</span>
+            <span className="sidebar-username">{user.username}</span>
+            <button type="button" onClick={() => void handleLogout()}>Sign out</button>
+          </div>
+        </aside>
 
-      {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
-      {dockOpen && (
-        <WorkspaceDock
-          roomId={roomId ?? 'workspace'}
-          username={user.username}
-          onClose={() => setDockOpen(false)}
-        />
-      )}
-      {notice && <div className="workspace-toast" role="status">{notice}</div>}
-    </div>
+        <div className="workspace-main">
+          {!roomId && !selectedFile && (
+            <header className="workspace-topbar dashboard-topbar">
+              <div className="dashboard-topbar-brand"><VellumBrand /></div>
+              <nav className="dashboard-topbar-nav" aria-label="Primary">
+                <button type="button" className="is-active" aria-current="page" onClick={returnToBoards}>Dashboard</button>
+                <button type="button" onClick={openFirstBoard}>Canvas</button>
+                <button type="button" onClick={openFirstFile}>File Editor</button>
+              </nav>
+              <div className="dashboard-topbar-actions">
+                <label className="dashboard-search">
+                  <span className="material-symbols-outlined" aria-hidden="true">search</span>
+                  <input type="search" placeholder="Search boards, files, or notes…" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} />
+                </label>
+                <button className="workspace-primary-button" type="button" onClick={createBoard}><span className="material-symbols-outlined" aria-hidden="true">add</span>New Board</button>
+                <button className="workspace-quiet-button dashboard-chat-button" type="button" aria-pressed={dockOpen} onClick={() => setDockOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">forum</span><span>Chat</span></button>
+                <button className="dashboard-account-button" type="button" title={'Sign out ' + user.username} onClick={() => void handleLogout()}>
+                  <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
+                  <span className="dashboard-account-copy"><strong>{user.username}</strong><small>Workspace</small></span>
+                </button>
+              </div>
+            </header>
+          )}
+
+          {selectedFile && !roomId && (
+            <header className="workspace-topbar file-topbar">
+              <button type="button" className="file-topbar-brand" onClick={returnToBoards} aria-label="Back to dashboard"><VellumBrand compact /></button>
+              <nav className="file-topbar-nav" aria-label="Primary">
+                <button type="button" onClick={returnToBoards}>Dashboard</button>
+                <button type="button" onClick={openFirstBoard}>Canvas</button>
+                <button type="button" className="is-active" aria-current="page">File Editor</button>
+              </nav>
+              <div className="file-topbar-path"><span>Workspace</span><span aria-hidden="true">/</span><strong>{selectedFile}</strong></div>
+              <div className="file-topbar-actions">
+                <button className="workspace-quiet-button" type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((value) => !value)}>
+                  <span className="material-symbols-outlined" aria-hidden="true">dock_to_right</span>Files
+                </button>
+                <button className="workspace-quiet-button file-chat-button" type="button" aria-pressed={dockOpen} onClick={() => setDockOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">forum</span>Chat</button>
+                <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
+              </div>
+            </header>
+          )}
+
+          <main id="workspace-content" tabIndex={-1} className="workspace-content">
+            {roomId ? (
+              <BoardEditor
+                roomId={roomId}
+                username={user.username}
+                boards={boards}
+                files={files}
+                filesLoading={filesLoading}
+                filesError={filesError}
+                activeDirectory={activeDirectory}
+                onDirectoryChange={setActiveDirectory}
+                onOpenBoard={openBoard}
+                onOpenFile={openFile}
+                onUploadFiles={(incoming, directory) => void uploadFiles(incoming, directory)}
+                onCreateFile={() => void createFile()}
+                onCreateFolder={() => void createFolder()}
+                onDeleteFile={deleteFile}
+                onAddFileToBoard={addFileToBoard}
+                chatOpen={dockOpen}
+                onToggleChat={() => setDockOpen((value) => !value)}
+                onCopyLink={copyBoardLink}
+                onInsertFileReady={registerFileInsertHandler}
+              />
+            ) : selectedFile ? (
+              <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
+            ) : (
+              <BoardOverview
+                boards={boards}
+                files={files}
+                loading={boardsLoading}
+                error={boardsError}
+                search={dashboardSearch}
+                onSearchChange={setDashboardSearch}
+                onRefresh={() => void refreshBoards()}
+                onOpen={openBoard}
+                onCreate={createBoard}
+                onOpenFile={openFile}
+                onOpenCanvas={openFirstBoard}
+                onOpenFiles={openFirstFile}
+                onImportFiles={(incoming) => void uploadFiles(incoming, '')}
+              />
+            )}
+          </main>
+        </div>
+
+        {dockOpen && <button className="workspace-dock-backdrop" type="button" aria-label="Close chat" onClick={() => setDockOpen(false)} />}
+        {dockOpen && <WorkspaceDock roomId={roomId ?? 'workspace'} username={user.username} onClose={() => setDockOpen(false)} />}
+        {notice && <div className="workspace-toast" role="status">{notice}</div>}
+      </div>
     </>
   )
 }

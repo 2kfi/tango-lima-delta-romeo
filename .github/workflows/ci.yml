@@ -18,7 +18,7 @@ jobs:
   test:
     name: Test, build and verify container (Node.js 26)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
@@ -42,3 +42,20 @@ jobs:
 
       - name: Build production container
         run: docker build --tag tldr-board:ci .
+
+      - name: Install Chromium for visual previews
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+
+      - name: Capture responsive site previews
+        run: node scripts/capture-previews.mjs
+
+      - name: Upload site preview PNGs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: vellum-site-previews-${{ github.run_number }}
+          path: artifacts/previews/*.png
+          if-no-files-found: warn
+          retention-days: 14

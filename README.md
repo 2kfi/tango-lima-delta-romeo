@@ -1,4 +1,4 @@
-# TLDR Board
+# Vellum
 
 <p align="center">
   <strong>Draw the idea. Drop in the files. Build it together.</strong><br />
@@ -11,14 +11,14 @@
   <a href="https://github.com/2kfi/tango-lima-delta-romeo/pulls"><img alt="Pull requests welcome" src="https://img.shields.io/badge/PRs-welcome-brightgreen.svg" /></a>
 </p>
 
-TLDR Board brings a collaborative [tldraw](https://tldraw.dev/) canvas and a
+Vellum brings a collaborative [tldraw](https://tldraw.dev/) canvas and a
 shared project workspace into one self-hosted app. Sketch ideas, plan scenes,
 collect references, edit project files, and keep the whole workspace on your
 own server.
 
 **One app. One shared space. Your data stays on your server.**
 
-> TLDR Board is an independent community project. It is not affiliated with,
+> Vellum is an independent community project. It is not affiliated with,
 > endorsed by, or a replacement for tldraw Inc.'s hosted services.
 
 ## Get your board running
@@ -105,6 +105,7 @@ Start with the guide that matches what you're doing:
 - **[Getting started](docs/getting-started.md)** — installer, manual Docker setup, and development.
 - **[Configuration](docs/configuration.md)** — every environment variable, explained.
 - **[Workspace guide](docs/workspace-guide.md)** — boards, collaboration, files, and canvas controls.
+- **[Vellum UI design](docs/vellum-ui-design.md)** — responsive UI source, screen structure, and implementation boundaries.
 - **[Data and backups](docs/data-and-backups.md)** — what is stored, where it lives, and how to back it up.
 - **[Deployment](docs/deployment.md)** — reverse proxies, HTTPS, GHCR, and optional SSH-based CD.
 - **[Plugin development](docs/plugin-development.md)** — extend the editor with your own code.
@@ -113,7 +114,7 @@ Start with the guide that matches what you're doing:
 
 ## Important boundaries
 
-TLDR Board is an evolving workspace foundation, not a complete project-management
+Vellum is an evolving workspace foundation, not a complete project-management
 suite. Today, **every authenticated account can access and edit every board and
 the shared project files**. Board URLs are not a separate permission system.
 There are no board-level access controls, private user workspaces, version
