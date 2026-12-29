@@ -182,7 +182,16 @@ try {
 
   await openBoardAt(page, roomId, 390, 884)
   await capture(page, '11-canvas-mobile-portrait-390x884.png')
-  await page.getByRole('button', { name: 'Toggle Pen and Style' }).click()
+  const mobileRail = page.locator('.studio-tool-rail')
+  const railMetrics = await mobileRail.evaluate((element) => ({
+    clientWidth: element.clientWidth,
+    scrollWidth: element.scrollWidth,
+  }))
+  assert.ok(railMetrics.scrollWidth > railMetrics.clientWidth, 'Mobile tool rail should expose horizontal overflow instead of shrinking or clipping controls')
+  const mobileStyleToggle = page.getByRole('button', { name: 'Toggle Pen and Style' })
+  await mobileStyleToggle.scrollIntoViewIfNeeded()
+  await capture(page, '11a-canvas-mobile-tool-rail-end-390x884.png')
+  await mobileStyleToggle.click()
   await page.locator('.studio-style-panel').waitFor({ state: 'visible', timeout: 10000 })
   await page.locator('.studio-mobile-paper-control').waitFor({ state: 'visible', timeout: 10000 })
   await capture(page, '12-canvas-mobile-style-drawer-390x884.png')
@@ -222,7 +231,7 @@ try {
   assert.deepEqual(pageErrors, [], 'Browser pages should not throw uncaught JavaScript errors')
   const files = (await import('node:fs/promises')).readdir
   const previews = (await files(outputDirectory)).filter((name) => name.endsWith('.png'))
-  assert.ok(previews.length >= 22, 'Expected at least 22 site preview PNGs, including plain/dots/grid states; captured ' + previews.length)
+  assert.ok(previews.length >= 23, 'Expected at least 23 site preview PNGs, including plain/dots/grid states; captured ' + previews.length)
   console.log('Visual preview smoke test passed: ' + previews.length + ' PNG files saved to ' + outputDirectory)
 } catch (error) {
   console.error(error)
