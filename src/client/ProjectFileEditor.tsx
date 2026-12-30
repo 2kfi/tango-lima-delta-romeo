@@ -103,8 +103,8 @@ export default function FileEditor({
   const modeSwitchRef = useRef<HTMLDivElement>(null)
 
   return (
-    <section className="file-editor">
-      <header className="file-editor-header">
+    <section className="file-workspace file-editor">
+      <header className="file-workspace-header file-editor-header">
         <div className="file-editor-title">
           <span className="file-title-icon" aria-hidden="true"><Icon name={isMarkdown ? 'description' : 'insert_drive_file'} /></span>
           <div>
@@ -113,7 +113,7 @@ export default function FileEditor({
             <p className="file-path">{path}</p>
           </div>
         </div>
-        <div className="file-editor-controls">
+        <div className="file-editor-actions">
           {isMarkdown && (
             <div className="file-mode-switch" role="radiogroup" aria-label="Markdown view" ref={modeSwitchRef}>
               <SegmentedIndicator containerRef={modeSwitchRef} activeSelector=".is-active" className="is-soft" inset={2} activeKey={mode} />
