@@ -7164,3 +7164,212 @@ button {
   from { opacity: 0; transform: translateY(8px) scale(0.96); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+/* ===== Canvas chrome (Freero-layout, Vellum tokens) ===== */
+.studio-canvas {
+  --cv-surface: #FFFFFF;
+  --cv-surface-2: #F5F3F0;
+  --cv-line: #E3E2DF;
+  --cv-line-strong: #C2C8C1;
+  --cv-ink: #30312F;
+  --cv-ink-2: #576158;
+  --cv-primary: #143D2B;
+  --cv-primary-hover: #0B281B;
+  --cv-primary-soft: #D8E2D7;
+  --cv-shadow: 0 2px 8px rgba(23, 22, 43, 0.10), 0 0 0 1px rgba(23, 22, 43, 0.04);
+  --cv-shadow-lg: 0 12px 32px rgba(23, 22, 43, 0.16), 0 0 0 1px rgba(23, 22, 43, 0.05);
+  --cv-radius-sm: 8px;
+  --cv-radius: 10px;
+  --cv-radius-lg: 14px;
+  --cv-hover: rgba(20, 61, 43, 0.06);
+  --cv-press: rgba(20, 61, 43, 0.10);
+  --cv-ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.studio-canvas .studio-canvas-header .studio-header-pill,
+.studio-canvas .studio-zoom-control,
+.studio-canvas .vellum-file-browser {
+  background: var(--cv-surface);
+  border-radius: var(--cv-radius-lg);
+  box-shadow: var(--cv-shadow);
+}
+
+.studio-canvas .studio-canvas-header {
+  top: 12px; left: 12px; right: 12px;
+  gap: 8px;
+  z-index: 20;
+}
+.studio-canvas .studio-header-pill {
+  height: 48px;
+  padding: 0 6px;
+  gap: 2px;
+  border-radius: var(--cv-radius-lg);
+  box-shadow: var(--cv-shadow);
+  border: 0;
+  background: var(--cv-surface);
+}
+.studio-canvas .studio-header-separator { background: var(--cv-line); margin: 0 6px; }
+.studio-canvas .studio-icon-button,
+.studio-canvas .studio-header-action {
+  width: 40px; height: 40px;
+  border-radius: var(--cv-radius-sm);
+  color: var(--cv-ink-2);
+}
+.studio-canvas .studio-icon-button:hover,
+.studio-canvas .studio-header-action:hover { background: var(--cv-hover); color: var(--cv-ink); }
+.studio-canvas .studio-icon-button:disabled { opacity: .35; cursor: not-allowed; }
+.studio-canvas .studio-icon-button:disabled:hover { background: transparent; color: var(--cv-ink-2); }
+
+.studio-canvas .studio-board-trigger {
+  height: 36px; padding: 0 10px; gap: 8px;
+  border-radius: var(--cv-radius-sm);
+  color: var(--cv-ink); font-size: 15px; font-weight: 600;
+}
+.studio-canvas .studio-board-trigger:hover { background: var(--cv-hover); }
+
+.studio-canvas .studio-share-button {
+  height: 38px; padding: 0 14px; gap: 8px;
+  border-radius: 10px;
+  background: var(--cv-primary); color: #F2F1ED;
+  font-size: 13px; font-weight: 700;
+  box-shadow: none;
+}
+.studio-canvas .studio-share-button:hover { background: var(--cv-primary-hover); transform: none; box-shadow: none; }
+
+.studio-canvas .studio-mode-switch {
+  height: 48px; padding: 4px; gap: 2px;
+  border-radius: var(--cv-radius-lg);
+  box-shadow: var(--cv-shadow); border: 0;
+}
+.studio-canvas .studio-mode-switch button {
+  height: 40px; padding: 0 12px; gap: 6px;
+  border-radius: 10px; font-size: 13px; font-weight: 600;
+  color: var(--cv-ink-2);
+}
+.studio-canvas .studio-mode-switch button.is-active { color: var(--cv-primary); }
+.studio-canvas .studio-mode-switch .mode-pill-indicator { background: var(--cv-primary-soft); box-shadow: none; }
+
+.studio-canvas .studio-background-switch {
+  gap: 2px; padding: 2px;
+  border-radius: 10px; background: var(--cv-surface-2);
+}
+.studio-canvas .studio-background-switch button {
+  height: 28px; padding: 0 10px;
+  border-radius: 8px; font-size: 12px; font-weight: 600; color: var(--cv-ink-2);
+}
+.studio-canvas .studio-background-switch button[aria-pressed="true"] {
+  background: var(--cv-surface); color: var(--cv-ink); box-shadow: 0 1px 2px rgba(23,22,43,.08);
+}
+
+.studio-canvas .studio-header-action.is-selected { background: var(--cv-primary-soft); color: var(--cv-primary); }
+.studio-canvas .studio-avatar {
+  width: 32px; height: 32px;
+  background: var(--cv-primary-soft); color: var(--cv-primary);
+}
+
+/* Left tool rail: Freero-like floating icon rail, Vellum dark */
+.studio-canvas .vellum-tool-rail {
+  position: absolute;
+  left: 12px; top: 72px; bottom: 72px;
+  width: 52px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  padding: 4px; gap: 0;
+  border-radius: var(--cv-radius-lg);
+  background: #30312F;
+  box-shadow: 0 8px 28px rgba(23,22,43,.22), 0 0 0 1px rgba(255,255,255,.04);
+  z-index: 20; pointer-events: auto;
+}
+.studio-canvas .vellum-rail-tools {
+  display: flex; flex-direction: column; align-items: center;
+  gap: 2px; min-height: 0; overflow-y: auto; scrollbar-width: none;
+}
+.studio-canvas .vellum-rail-tools::-webkit-scrollbar { display: none; }
+.studio-canvas .vellum-rail-button {
+  width: 44px; height: 44px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 10px;
+  background: transparent; color: #D6D7D3;
+  cursor: pointer;
+  transition: background 120ms var(--cv-ease), color 120ms var(--cv-ease);
+}
+.studio-canvas .vellum-rail-button:hover { background: rgba(255,255,255,.08); color: #F2F1ED; }
+.studio-canvas .vellum-rail-button.is-active { background: #D8E2D7; color: #143D2B; }
+.studio-canvas .vellum-rail-button .material-symbols-outlined { font-size: 22px; }
+.studio-canvas .vellum-rail-divider {
+  width: 24px; height: 1px; margin: 4px 0;
+  background: rgba(255,255,255,.14);
+}
+
+/* Zoom pill (bottom-right) */
+.studio-canvas .studio-zoom-control.vellum-zoom-pill {
+  position: absolute;
+  inset-inline-start: auto; right: 12px; inset-block-end: 12px;
+  height: 40px; padding: 4px; gap: 2px;
+  border-radius: var(--cv-radius-lg);
+  box-shadow: var(--cv-shadow);
+  z-index: 20;
+}
+.studio-canvas .vellum-zoom-pill > button,
+.studio-canvas .vellum-zoom-percent {
+  min-width: 36px; min-height: 36px;
+  display: grid; place-items: center;
+  border: 0; border-radius: 8px;
+  background: transparent; color: var(--cv-ink-2); cursor: pointer;
+}
+.studio-canvas .vellum-zoom-pill > button:hover,
+.studio-canvas .vellum-zoom-percent:hover { background: var(--cv-hover); color: var(--cv-ink); }
+.studio-canvas .vellum-zoom-percent { width: auto; min-width: 52px; padding: 0 8px; font-size: 13px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.studio-canvas .vellum-zoom-menu-anchor { position: relative; }
+.studio-canvas .vellum-zoom-menu {
+  position: absolute; right: 0; bottom: calc(100% + 10px);
+  min-width: 160px; padding: 6px;
+  display: flex; flex-direction: column; gap: 2px;
+  background: var(--cv-surface); border-radius: 12px; box-shadow: var(--cv-shadow-lg);
+  z-index: 40;
+}
+.studio-canvas .vellum-zoom-menu button {
+  width: 100%; height: 34px; padding: 0 10px;
+  display: flex; align-items: center;
+  border: 0; border-radius: 8px; background: transparent;
+  color: var(--cv-ink-2); font-size: 13px; font-weight: 500; cursor: pointer; text-align: left;
+}
+.studio-canvas .vellum-zoom-menu button:hover { background: var(--cv-hover); color: var(--cv-ink); }
+.studio-canvas .vellum-zoom-menu-divider { height: 1px; background: var(--cv-line); margin: 4px 2px; }
+
+/* File browser floating card */
+.studio-canvas .vellum-file-browser {
+  background: var(--cv-surface);
+  border-radius: var(--cv-radius-lg);
+  box-shadow: var(--cv-shadow-lg);
+  border: 0;
+}
+
+/* Mobile / narrow */
+@media (pointer: coarse) {
+  .studio-canvas .studio-icon-button,
+  .studio-canvas .studio-header-action,
+  .studio-canvas .vellum-zoom-pill > button,
+  .studio-canvas .vellum-zoom-percent { min-width: 44px; min-height: 44px; }
+}
+@media (max-width: 720px) {
+  .studio-canvas .vellum-tool-rail {
+    top: auto; bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+    left: 8px; right: 8px; width: auto; height: auto;
+    flex-direction: row; justify-content: flex-start;
+    padding: 6px; overflow-x: auto; overflow-y: hidden;
+  }
+  .studio-canvas .vellum-rail-tools { flex-direction: row; align-items: center; overflow: visible; }
+  .studio-canvas .vellum-rail-button { width: 40px; height: 40px; flex: 0 0 auto; }
+  .studio-canvas .vellum-rail-divider { width: 1px; height: 24px; margin: 0 4px; }
+}
+@media (max-width: 1180px) {
+  .studio-canvas .studio-canvas-header { gap: 6px; }
+  .studio-canvas .studio-header-pill { height: 44px; }
+  .studio-canvas .studio-mode-switch button span:last-child { display: none; }
+  .studio-canvas .studio-mode-switch button { padding: 0 10px; }
+}
+
+@media (max-width: 720px) {
+  .studio-canvas .vellum-bottom-bar { bottom: calc(64px + env(safe-area-inset-bottom, 0px)); left: 8px; right: 8px; transform: none; justify-content: center; }
+  .studio-canvas .studio-zoom-control.vellum-zoom-pill { bottom: calc(120px + env(safe-area-inset-bottom, 0px)); right: 8px; }
+}

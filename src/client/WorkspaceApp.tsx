@@ -820,10 +820,42 @@ function StudioZoomControls() {
   const editor = useEditor()
   const zoom = useValue('studio zoom level', () => editor.getCamera().z, [editor])
   const percent = Math.round(zoom * 100)
+  const [zoomMenuOpen, setZoomMenuOpen] = useState(false)
+  const buttonRef = useRef<HTMLButtonElement>(null)
+  const menuRef = useRef<HTMLDivElement>(null)
+
+  const closeZoomMenu = useCallback(() => { setZoomMenuOpen(false); buttonRef.current?.focus() }, [])
+  usePopoverDismissal([buttonRef, menuRef], zoomMenuOpen, closeZoomMenu)
+  useEffect(() => { if (zoomMenuOpen) menuRef.current?.querySelector<HTMLButtonElement>('button')?.focus() }, [zoomMenuOpen])
+
+  const setZoomLevel = useCallback((value: number) => {
+    const camera = editor.getCamera()
+    editor.setCamera({ ...camera, z: value / 100 }, { animation: { duration: 120 } })
+    setZoomMenuOpen(false)
+  }, [editor])
+
+  const zoomToFit = useCallback(() => {
+    editor.zoomToFit({ animation: { duration: 220 } })
+    setZoomMenuOpen(false)
+  }, [editor])
+
   return (
     <div className="studio-zoom-control vellum-zoom-pill" role="toolbar" aria-label="Canvas zoom">
       <button type="button" aria-label="Zoom out" onClick={() => editor.zoomOut()}><span className="material-symbols-outlined" aria-hidden="true">remove</span></button>
-      <output className="tabular-nums" aria-live="off"><AnimatedNumber value={percent} />%</output>
+      <div className="vellum-zoom-menu-anchor">
+        <button ref={buttonRef} type="button" aria-label="Zoom level" aria-haspopup="menu" aria-expanded={zoomMenuOpen} onClick={() => setZoomMenuOpen((open) => !open)} className="vellum-zoom-percent">
+          <span className="tabular-nums"><AnimatedNumber value={percent} />%</span>
+        </button>
+        {zoomMenuOpen && (
+          <div ref={menuRef} className="vellum-zoom-menu" role="menu" aria-label="Zoom options">
+            <button type="button" role="menuitem" onClick={() => setZoomLevel(50)}>50%</button>
+            <button type="button" role="menuitem" onClick={() => setZoomLevel(100)}>100%</button>
+            <button type="button" role="menuitem" onClick={() => setZoomLevel(200)}>200%</button>
+            <div className="vellum-zoom-menu-divider" aria-hidden="true" />
+            <button type="button" role="menuitem" onClick={zoomToFit}>Fit to screen</button>
+          </div>
+        )}
+      </div>
       <button type="button" aria-label="Zoom in" onClick={() => editor.zoomIn()}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
     </div>
   )
@@ -983,6 +1015,7 @@ function BoardEditor({
     shapeUtils: allShapeUtils,
   })
   const editorRef = useRef<Editor | null>(null)
+  const historyCleanupRef = useRef<(() => void) | null>(null)
   const stageRef = useRef<HTMLDivElement | null>(null)
   const [licenseKey, setLicenseKey] = useState<string | null>(null)
   const [configFailed, setConfigFailed] = useState(false)
@@ -994,6 +1027,8 @@ function BoardEditor({
   const [penMode, setPenMode] = useState<PenMode>('pen')
   const [activeInk, setActiveInk] = useState<InkId>('green')
   const [activeTool, setActiveTool] = useState('select')
+  const [canUndo, setCanUndo] = useState(false)
+  const [canRedo, setCanRedo] = useState(false)
   const boardMenuRef = useRef<HTMLDivElement>(null)
   const modeSwitchRef = useRef<HTMLElement | null>(null)
   const bgSwitchRef = useRef<HTMLDivElement | null>(null)
@@ -1040,7 +1075,18 @@ function BoardEditor({
     editor.on('event', () => {
       setActiveTool(editor.getCurrentToolId())
     })
+
+    historyCleanupRef.current?.()
+    const syncHistory = () => {
+      setCanUndo(editor.getCanUndo())
+      setCanRedo(editor.getCanRedo())
+    }
+    syncHistory()
+    const unsub = editor.store.listen(syncHistory, { scope: 'document' })
+    historyCleanupRef.current = unsub
   }, [])
+
+  useEffect(() => () => { historyCleanupRef.current?.(); historyCleanupRef.current = null }, [])
 
   const selectTool = useCallback((tool: string) => {
     editorRef.current?.setCurrentTool(tool)
@@ -1312,8 +1358,8 @@ function BoardEditor({
             <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>Files</span>
           </button>
           <span className="studio-header-separator" />
-          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Undo" onClick={() => editorRef.current?.undo()}><span className="material-symbols-outlined" aria-hidden="true">undo</span><span className="icon-btn-label">Undo</span></button>
-          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Redo" onClick={() => editorRef.current?.redo()}><span className="material-symbols-outlined" aria-hidden="true">redo</span><span className="icon-btn-label">Redo</span></button>
+          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Undo" disabled={!canUndo} onClick={() => editorRef.current?.undo()}><span className="material-symbols-outlined" aria-hidden="true">undo</span><span className="icon-btn-label">Undo</span></button>
+          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Redo" disabled={!canRedo} onClick={() => editorRef.current?.redo()}><span className="material-symbols-outlined" aria-hidden="true">redo</span><span className="icon-btn-label">Redo</span></button>
           <span className="studio-header-separator" />
           <div className="studio-background-switch" role="group" aria-label="Canvas background" ref={bgSwitchRef}>
             <SegmentedIndicator containerRef={bgSwitchRef} activeSelector='[aria-pressed="true"]' className="is-soft" inset={2} activeKey={backgroundMode} />
@@ -1357,22 +1403,23 @@ function BoardEditor({
       </div>
 
       <div className="vellum-tool-rail" aria-label="Canvas tools">
-        {railButtons.map((button) => (
-          <Fragment key={button.id}>
-            <button
-              type="button"
-              className={'vellum-rail-button' + ((button.tool && activeTool === button.tool) ? ' is-active' : '')}
-              aria-label={button.label}
-              aria-pressed={button.tool ? activeTool === button.tool : undefined}
-              title={button.label}
-              onClick={() => button.tool ? selectTool(button.tool) : button.action?.()}
-            >
-              <span className="material-symbols-outlined" aria-hidden="true">{button.icon}</span>
-              <span className="vellum-rail-label">{button.label}</span>
-            </button>
-            {button.dividerAfter && <span className="vellum-rail-divider" aria-hidden="true" />}
-          </Fragment>
-        ))}
+        <div className="vellum-rail-tools">
+          {railButtons.map((button) => (
+            <Fragment key={button.id}>
+              <button
+                type="button"
+                className={'vellum-rail-button' + ((button.tool && activeTool === button.tool) ? ' is-active' : '')}
+                aria-label={button.label}
+                aria-pressed={button.tool ? activeTool === button.tool : undefined}
+                title={button.label}
+                onClick={() => button.tool ? selectTool(button.tool) : button.action?.()}
+              >
+                <span className="material-symbols-outlined" aria-hidden="true">{button.icon}</span>
+              </button>
+              {button.dividerAfter && <span className="vellum-rail-divider" aria-hidden="true" />}
+            </Fragment>
+          ))}
+        </div>
       </div>
 
       {filesPanelOpen && (
