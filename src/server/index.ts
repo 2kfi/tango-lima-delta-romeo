@@ -6,7 +6,7 @@ import rateLimit from '@fastify/rate-limit'
 import fastifyStatic from '@fastify/static'
 import websocketPlugin from '@fastify/websocket'
 import { existsSync } from 'node:fs'
-import { mkdir, open, readFile, readdir, rm, stat } from 'node:fs/promises'
+import { mkdir, open, readFile, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import { extname, join, resolve } from 'node:path'
 import { Transform } from 'node:stream'
 import { pipeline } from 'node:stream/promises'
@@ -27,7 +27,20 @@ const PORT = Number(process.env.PORT ?? 3000)
 const DATA_DIR = resolve(process.env.DATA_DIR ?? './data')
 const ASSET_DIR = join(DATA_DIR, 'assets')
 const ROOMS_DIR = join(DATA_DIR, 'rooms')
+const BOARD_META_PATH = join(DATA_DIR, 'board-meta.json')
 const MAX_ASSET_BYTES = 25 * 1024 * 1024
+
+async function readBoardMeta(): Promise<Record<string, { name?: string }>> {
+  try { return JSON.parse(await readFile(BOARD_META_PATH, 'utf8')) as Record<string, { name?: string }> } catch { return {} }
+}
+async function writeBoardMeta(meta: Record<string, { name?: string }>) {
+  await writeFile(BOARD_META_PATH, JSON.stringify(meta, null, 2) + '\n', { mode: 0o600 })
+}
+function normalizeBoardName(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  const name = value.trim().replace(/\s+/g, ' ').slice(0, 80)
+  return name || null
+}
 const ALLOW_SIGNUP = process.env.ALLOW_SIGNUP === 'true'
 const COOKIE_SECURE =
   process.env.COOKIE_SECURE === undefined
@@ -405,6 +418,7 @@ app.get('/api/config', { preHandler: requireAuth }, async () => ({
 // The library is server-discovered from durable SQLite files, not browser storage.
 app.get('/api/boards', { preHandler: requireAuth }, async () => {
   const entries = await readdir(ROOMS_DIR, { withFileTypes: true })
+  const meta = await readBoardMeta()
   const boards = await Promise.all(
     entries
       .filter((entry) => entry.isFile() && entry.name.endsWith('.sqlite'))
@@ -423,7 +437,7 @@ app.get('/api/boards', { preHandler: requireAuth }, async () => {
 
         return {
           id,
-          name: `Board ${id.slice(0, 6)}`,
+          name: meta[id]?.name || `Board ${id.slice(0, 6)}`,
           updatedAt: new Date(updatedAt).toISOString(),
         }
       })
@@ -433,6 +447,37 @@ app.get('/api/boards', { preHandler: requireAuth }, async () => {
     .filter((board): board is NonNullable<typeof board> => board !== null)
     .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 })
+
+app.put<{ Params: { roomId: string }; Body: { name?: unknown } }>(
+  '/api/boards/:roomId',
+  { preHandler: [requireSameOrigin, requireAuth], bodyLimit: 4096 },
+  async (request, reply) => {
+    const roomId = request.params.roomId
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(roomId)) return reply.code(400).send({ error: 'Invalid board id.' })
+    const name = normalizeBoardName(request.body?.name)
+    if (!name) return reply.code(400).send({ error: 'Board name must be 1–80 characters.' })
+    const meta = await readBoardMeta()
+    meta[roomId] = { ...meta[roomId], name }
+    await writeBoardMeta(meta)
+    return { ok: true, id: roomId, name }
+  }
+)
+
+app.delete<{ Params: { roomId: string } }>(
+  '/api/boards/:roomId',
+  { preHandler: [requireSameOrigin, requireAuth] },
+  async (request, reply) => {
+    const roomId = request.params.roomId
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(roomId)) return reply.code(400).send({ error: 'Invalid board id.' })
+    const db = join(ROOMS_DIR, `${roomId}.sqlite`)
+    await rm(db, { force: true })
+    await rm(`${db}-wal`, { force: true })
+    await rm(`${db}-shm`, { force: true })
+    const meta = await readBoardMeta()
+    if (meta[roomId]) { delete meta[roomId]; await writeBoardMeta(meta) }
+    return reply.code(204).send()
+  }
+)
 
 await app.register(projectFileRoutes, { dataDir: DATA_DIR, isSameOrigin: hasSameOrigin, isAuthenticated: (request) => Boolean(getCurrentUser(request)) })
 

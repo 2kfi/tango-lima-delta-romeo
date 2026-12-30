@@ -10,9 +10,10 @@
     "dev": "concurrently --kill-others \"npm:dev:server\" \"npm:dev:client\"",
     "dev:client": "vite --host 0.0.0.0",
     "dev:server": "tsx watch src/server/index.ts",
+    "icons:download": "node scripts/download-icons.mjs",
     "typecheck": "tsc -p tsconfig.app.json && tsc -p tsconfig.server.json --noEmit",
     "test": "node --import tsx --test tests/*.test.ts",
-    "build": "npm run typecheck && vite build && tsc -p tsconfig.server.json",
+    "build": "node scripts/download-icons.mjs && npm run typecheck && vite build && tsc -p tsconfig.server.json",
     "start": "node dist-server/index.js"
   },
   "dependencies": {

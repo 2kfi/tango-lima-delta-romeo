@@ -1,7 +1,8 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
+import { Icon } from './Icon'
 import { useSync } from '@tldraw/sync'
-import { Tldraw, createShapeId, defaultShapeUtils, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultFontStyle, type Editor, type TLAssetStore } from 'tldraw'
+import { Tldraw, createShapeId, defaultShapeUtils, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultDashStyle, DefaultFillStyle, DefaultFontStyle, DefaultSizeStyle, type Editor, type TLAssetStore } from 'tldraw'
 import CodeMirror from '@uiw/react-codemirror'
 import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
 import { languages } from '@codemirror/language-data'
@@ -274,14 +275,14 @@ function AuthScreen({
           <div className="password-field">
             <input id="auth-password" type={showPassword ? 'text' : 'password'} placeholder="Enter your password" autoComplete={isSetup || isRegister ? 'new-password' : 'current-password'} minLength={isSetup || isRegister ? 12 : 1} maxLength={128} required value={password} onChange={(event) => setPassword(event.target.value)} />
             <button type="button" className="password-toggle" aria-label={showPassword ? 'Hide password' : 'Show password'} aria-pressed={showPassword} onClick={() => setShowPassword((value) => !value)}>
-              <span className="material-symbols-outlined" aria-hidden="true">{showPassword ? 'visibility_off' : 'visibility'}</span>
+              <Icon name={showPassword ? 'visibility_off' : 'visibility'} />
             </button>
           </div>
           {(isSetup || isRegister) && <p className="field-hint">Use 12–128 characters. Usernames may contain letters, numbers, dots, underscores, and hyphens.</p>}
           {error && <p className="form-error" role="alert">{error}</p>}
           <button className="workspace-primary-button auth-submit" type="submit" disabled={busy || (isSetup && status.setupTokenConfigured === false)}>
             {busy ? 'Please wait…' : isSetup ? 'Create administrator' : isRegister ? 'Create account' : 'Sign in to workspace'}
-            {!busy && <span aria-hidden="true" className="material-symbols-outlined">arrow_forward</span>}
+            {!busy && <Icon name="arrow_forward" />}
           </button>
         </form>
         {!status.setupRequired && status.registrationEnabled && (
@@ -417,8 +418,8 @@ function FileExplorer({
               title={file.path}
             >
               <span className={'file-glyph ' + (file.isDirectory ? 'folder-glyph' : 'document-glyph')} aria-hidden="true">
-                {file.isDirectory && <span className={'material-symbols-outlined file-chevron' + (isExpanded ? ' is-expanded' : '')} aria-hidden="true">chevron_right</span>}
-                <span className="material-symbols-outlined">{file.isDirectory ? (isExpanded ? 'folder_open' : 'folder') : fileExtension(file.path) === 'md' ? 'description' : 'insert_drive_file'}</span>
+                {file.isDirectory && <Icon name="chevron_right" className={'file-chevron' + (isExpanded ? ' is-expanded' : '')} />}
+                <Icon name={file.isDirectory ? (isExpanded ? 'folder_open' : 'folder') : fileExtension(file.path) === 'md' ? 'description' : 'insert_drive_file'} />
               </span>
               <span className="explorer-entry-name">{file.name}</span>
             </button>
@@ -430,7 +431,7 @@ function FileExplorer({
                 title="Add to board"
                 onClick={(event) => { event.stopPropagation(); onAddToBoard(file.path) }}
               >
-                <span className="material-symbols-outlined" aria-hidden="true">add</span>
+                <Icon name="add" />
               </button>
             )}
             <button
@@ -440,7 +441,7 @@ function FileExplorer({
               title={'Delete ' + file.name}
               onClick={() => onDelete(file.path)}
             >
-              <span className="material-symbols-outlined" aria-hidden="true">delete</span>
+              <Icon name="delete" />
             </button>
           </div>
           {file.isDirectory && isExpanded && renderLevel(file.path, depth + 1)}
@@ -459,14 +460,14 @@ function FileExplorer({
           <h2 id="project-files-heading">Files</h2>
         </div>
         <div className="explorer-tools">
-          <button type="button" className="icon-btn-expandable" aria-label="New file" onClick={onCreateFile}><span className="material-symbols-outlined" aria-hidden="true">add</span><span className="icon-btn-label">New file</span></button>
-          <button type="button" className="icon-btn-expandable" aria-label="New folder" onClick={onCreateFolder}><span className="material-symbols-outlined" aria-hidden="true">create_new_folder</span><span className="icon-btn-label">New folder</span></button>
-          <button type="button" className="icon-btn-expandable" aria-label="Upload files" onClick={() => inputRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload</span><span className="icon-btn-label">Upload</span></button>
+          <button type="button" className="icon-btn-expandable" aria-label="New file" onClick={onCreateFile}><Icon name="add" /><span className="icon-btn-label">New file</span></button>
+          <button type="button" className="icon-btn-expandable" aria-label="New folder" onClick={onCreateFolder}><Icon name="create_new_folder" /><span className="icon-btn-label">New folder</span></button>
+          <button type="button" className="icon-btn-expandable" aria-label="Upload files" onClick={() => inputRef.current?.click()}><Icon name="upload" /><span className="icon-btn-label">Upload</span></button>
           <input ref={inputRef} type="file" multiple hidden onChange={handleUploadChange} />
         </div>
       </div>
       <label className="explorer-filter">
-        <span className="material-symbols-outlined" aria-hidden="true">search</span>
+        <Icon name="search" />
         <input type="search" value={filter} onChange={(event) => setFilter(event.target.value)} placeholder="Filter files..." aria-label="Filter project files" />
       </label>
       <div className="explorer-section-label">
@@ -588,7 +589,7 @@ function BoardOverview({
         <section className="dashboard-sidebar-section">
           <p className="dashboard-section-label">COLLECTIONS</p>
           <button className="dashboard-collection is-active" type="button" aria-pressed="true" onClick={onRefresh}>
-            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>All Boards</span><small className="tabular-nums">{boards.length}</small>
+            <Icon name="folder_open" /><span>All Boards</span><small className="tabular-nums">{boards.length}</small>
           </button>
           <p className="dashboard-muted dashboard-muted-note">Starred, Shared with team, and Team Online appear only when real workspace data exists.</p>
         </section>
@@ -596,7 +597,7 @@ function BoardOverview({
           <div className="dashboard-sidebar-heading"><p className="dashboard-section-label">RECENT FILES</p><button type="button" onClick={onOpenFiles}>Open editor</button></div>
           {recentFiles.length === 0 ? <p className="dashboard-muted">Project files will appear here.</p> : recentFiles.slice(0, 6).map((file) => (
             <button className="dashboard-recent-file" key={file.path} type="button" onClick={() => onOpenFile(file.path)} title={file.path}>
-              <span className="material-symbols-outlined" aria-hidden="true">{fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'}</span>
+              <Icon name={fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'} />
               <span>{file.name}</span><small>{fileExtension(file.path).toUpperCase() || 'FILE'}</small>
             </button>
           ))}
@@ -607,7 +608,7 @@ function BoardOverview({
         <header className="dashboard-page-heading">
           <div><h1>Workspace boards</h1><p className="overview-description">Jump back into a collaborative canvas or open a linked project file.</p></div>
           <div className="dashboard-heading-actions">
-            <button className="workspace-quiet-button" type="button" onClick={() => importRef.current?.click()}><span className="material-symbols-outlined" aria-hidden="true">upload_file</span>Import file</button>
+            <button className="workspace-quiet-button" type="button" onClick={() => importRef.current?.click()}><Icon name="upload_file" />Import file</button>
             <input ref={importRef} type="file" multiple hidden onChange={handleImport} />
           </div>
         </header>
@@ -621,12 +622,12 @@ function BoardOverview({
                 <span className="dashboard-board-details">
                   <span className="dashboard-board-title">{board.name}</span>
                   <span className="dashboard-board-meta">Edited {new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(board.updatedAt))}</span>
-                  <span className="dashboard-board-open">Open board <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+                  <span className="dashboard-board-open">Open board <Icon name="arrow_forward" /></span>
                 </span>
               </button>
             ))}
             <button className="dashboard-create-card" type="button" onClick={onCreate}>
-              <span className="dashboard-create-icon material-symbols-outlined" aria-hidden="true">add</span><strong>Create a blank board</strong><span>Start blank, or import Markdown and other files from the header.</span>
+              <Icon name="add" className="dashboard-create-icon" /><strong>Create a blank board</strong><span>Start blank, or import Markdown and other files from the header.</span>
             </button>
             {visibleBoards.length === 0 && visibleFiles.length === 0 && (
               query ? (
@@ -642,17 +643,17 @@ function BoardOverview({
             <div className="dashboard-section-heading"><h2>Recent project files</h2><button className="workspace-quiet-button" type="button" onClick={onOpenFiles}>Open file editor</button></div>
             <div className="dashboard-file-list">{visibleFiles.slice(0, 4).map((file) => (
               <button className="dashboard-file-row" type="button" key={file.path} onClick={() => onOpenFile(file.path)}>
-                <span className="material-symbols-outlined" aria-hidden="true">{fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'}</span>
-                <strong>{file.name}</strong><small>{file.path}</small><span>Open <span className="material-symbols-outlined" aria-hidden="true">arrow_forward</span></span>
+                <Icon name={fileExtension(file.path) === 'md' ? 'description' : fileExtension(file.path) === 'pdf' ? 'picture_as_pdf' : 'code'} />
+                <strong>{file.name}</strong><small>{file.path}</small><span>Open <Icon name="arrow_forward" /></span>
               </button>
             ))}</div>
           </section>
         )}
       </div>
       <nav className="mobile-dashboard-nav" aria-label="Workspace views">
-        <button className="is-active" type="button" aria-current="page"><span className="material-symbols-outlined" aria-hidden="true">dashboard</span>Boards</button>
-        <button type="button" onClick={onOpenCanvas}><span className="material-symbols-outlined" aria-hidden="true">draw</span>Canvas</button>
-        <button type="button" onClick={onOpenFiles}><span className="material-symbols-outlined" aria-hidden="true">code</span>Files</button>
+        <button className="is-active" type="button" aria-current="page"><Icon name="dashboard" />Boards</button>
+        <button type="button" onClick={onOpenCanvas}><Icon name="draw" />Canvas</button>
+        <button type="button" onClick={onOpenFiles}><Icon name="code" />Files</button>
       </nav>
     </section>
   )
@@ -754,7 +755,7 @@ function FileEditor({
     <section className="file-workspace">
       <header className="file-workspace-header">
         <div className="file-title-group">
-          <span className="file-title-icon" aria-hidden="true"><span className="material-symbols-outlined">{isMarkdown ? 'description' : 'insert_drive_file'}</span></span>
+          <span className="file-title-icon" aria-hidden="true"><Icon name={isMarkdown ? 'description' : 'insert_drive_file'} /></span>
           <div>
             <h1>{path.split('/').at(-1)}</h1>
             <p>{path} · {languageDescription?.name ?? 'Plain text'}{isDirty ? ' · Unsaved changes' : ' · Saved'}</p>
@@ -808,7 +809,7 @@ function FileEditor({
             )}
       </div>
       <footer className="file-editor-footer">
-        <span className="save-state-chip"><span className="material-symbols-outlined" aria-hidden="true">{saving ? 'hourglass_top' : isDirty ? 'edit' : 'check'}</span>{saving ? 'Saving…' : isDirty ? 'Unsaved changes' : 'Saved'}</span>
+        <span className="save-state-chip"><Icon name={saving ? 'hourglass_top' : isDirty ? 'edit' : 'check'} />{saving ? 'Saving…' : isDirty ? 'Unsaved changes' : 'Saved'}</span>
         <span>{content.split('\n').length} lines · {formatFileSize(new Blob([content]).size)}</span>
         <span>Ctrl/⌘ S to save</span>
       </footer>
@@ -841,7 +842,7 @@ function StudioZoomControls() {
 
   return (
     <div className="studio-zoom-control vellum-zoom-pill" role="toolbar" aria-label="Canvas zoom">
-      <button type="button" aria-label="Zoom out" onClick={() => editor.zoomOut()}><span className="material-symbols-outlined" aria-hidden="true">remove</span></button>
+      <button type="button" aria-label="Zoom out" onClick={() => editor.zoomOut()}><Icon name="remove" /></button>
       <div className="vellum-zoom-menu-anchor">
         <button ref={buttonRef} type="button" aria-label="Zoom level" aria-haspopup="menu" aria-expanded={zoomMenuOpen} onClick={() => setZoomMenuOpen((open) => !open)} className="vellum-zoom-percent">
           <span className="tabular-nums"><AnimatedNumber value={percent} />%</span>
@@ -856,11 +857,74 @@ function StudioZoomControls() {
           </div>
         )}
       </div>
-      <button type="button" aria-label="Zoom in" onClick={() => editor.zoomIn()}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
+      <button type="button" aria-label="Zoom in" onClick={() => editor.zoomIn()}><Icon name="add" /></button>
     </div>
   )
 }
 
+
+const TOOL_COLORS = ['black','grey','light-violet','violet','blue','light-blue','yellow','orange','green','light-green','light-red','red'] as const
+const TOOL_SIZES = ['s','m','l','xl'] as const
+const FILL_MODES = ['none','semi','solid','pattern'] as const
+const DASH_MODES = ['draw','solid','dashed','dotted'] as const
+
+function ToolOptionsPanel() {
+  const editor = useEditor()
+  const tool = useValue('tool', () => editor.getCurrentToolId(), [editor])
+  const styles = useValue('styles', () => editor.getInstanceState().stylesForNextShape, [editor])
+  const show = ['draw', 'highlight', 'geo', 'arrow', 'line', 'note', 'text', 'eraser', 'frame'].includes(tool)
+  if (!show) return null
+  const color = (styles[DefaultColorStyle.id] as string) ?? 'black'
+  const size = (styles[DefaultSizeStyle.id] as string) ?? 'm'
+  const fill = (styles[DefaultFillStyle.id] as string) ?? 'none'
+  const dash = (styles[DefaultDashStyle.id] as string) ?? 'draw'
+  function setStyle(prop: any, value: string) {
+    editor.setStyleForNextShapes(prop, value)
+    editor.setStyleForSelectedShapes(prop, value)
+  }
+  return (
+    <div className="studio-tool-options" aria-label="Tool options">
+      <div className="studio-tool-options__section">
+        <p className="studio-tool-options__label">Color</p>
+        <div className="studio-tool-options__colors">
+          {TOOL_COLORS.map((c) => (
+            <button key={c} type="button" className={'studio-tool-options__color is-' + c + (color === c ? ' is-active' : '')} aria-label={c} aria-pressed={color === c} onClick={() => setStyle(DefaultColorStyle, c)} />
+          ))}
+        </div>
+      </div>
+      {(tool !== 'eraser') && (
+        <div className="studio-tool-options__section">
+          <p className="studio-tool-options__label">Size</p>
+          <div className="studio-tool-options__row">
+            {TOOL_SIZES.map((s) => (
+              <button key={s} type="button" className={size === s ? 'is-active' : ''} aria-pressed={size === s} onClick={() => setStyle(DefaultSizeStyle, s)}>{s.toUpperCase()}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {(tool === 'geo' || tool === 'note') && (
+        <div className="studio-tool-options__section">
+          <p className="studio-tool-options__label">Fill</p>
+          <div className="studio-tool-options__row">
+            {FILL_MODES.map((f) => (
+              <button key={f} type="button" className={fill === f ? 'is-active' : ''} aria-pressed={fill === f} onClick={() => setStyle(DefaultFillStyle, f)}>{f}</button>
+            ))}
+          </div>
+        </div>
+      )}
+      {(tool === 'geo' || tool === 'arrow' || tool === 'line' || tool === 'draw') && (
+        <div className="studio-tool-options__section">
+          <p className="studio-tool-options__label">Dash</p>
+          <div className="studio-tool-options__row">
+            {DASH_MODES.map((d) => (
+              <button key={d} type="button" className={dash === d ? 'is-active' : ''} aria-pressed={dash === d} onClick={() => setStyle(DefaultDashStyle, d)}>{d}</button>
+            ))}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
 
 function usePopoverDismissal(refs: Array<{ current: HTMLElement | null }>, open: boolean, onClose: () => void) {
   useEffect(() => {
@@ -975,6 +1039,8 @@ function BoardEditor({
   activeDirectory,
   onDirectoryChange,
   onOpenBoard,
+  onRenameBoard,
+  onDeleteBoard,
   onOpenFile,
   onUploadFiles,
   onCreateFile,
@@ -995,6 +1061,8 @@ function BoardEditor({
   activeDirectory: string
   onDirectoryChange: (path: string) => void
   onOpenBoard: (id: string) => void
+  onRenameBoard: (id: string, name: string) => void
+  onDeleteBoard: (id: string, name: string) => void
   onOpenFile: (path: string) => void
   onUploadFiles: (incoming: FileList | File[], directory: string) => void
   onCreateFile: () => void
@@ -1281,13 +1349,17 @@ function BoardEditor({
 
   const railButtons: Array<{ id: string; label: string; icon: string; tool?: string; action?: () => void; dividerAfter?: boolean }> = [
     { id: 'select', label: 'Select', icon: 'near_me', tool: 'select' },
-    { id: 'hand', label: 'Pan', icon: 'pan_tool', tool: 'hand', dividerAfter: true },
-    { id: 'draw', label: 'Draw', icon: 'ink_pen', tool: 'draw' },
+    { id: 'hand', label: 'Pan', icon: 'back_hand', tool: 'hand', dividerAfter: true },
+    { id: 'draw', label: 'Draw', icon: 'draw', tool: 'draw' },
+    { id: 'highlight', label: 'Highlight', icon: 'highlighter', tool: 'highlight' },
+    { id: 'laser', label: 'Laser', icon: 'laser', tool: 'laser' },
+    { id: 'eraser', label: 'Eraser', icon: 'ink_eraser', tool: 'eraser', dividerAfter: true },
     { id: 'geo', label: 'Shapes', icon: 'interests', tool: 'geo' },
-    { id: 'note', label: 'Sticky Note', icon: 'sticky_note_2', tool: 'note' },
-    { id: 'text', label: 'Text', icon: 'title', tool: 'text' },
     { id: 'arrow', label: 'Arrow', icon: 'north_east', tool: 'arrow' },
-    { id: 'frame', label: 'Frame', icon: 'crop_free', tool: 'frame' },
+    { id: 'line', label: 'Line', icon: 'horizontal_rule', tool: 'line' },
+    { id: 'text', label: 'Text', icon: 'title', tool: 'text' },
+    { id: 'note', label: 'Sticky Note', icon: 'sticky_note_2', tool: 'note' },
+    { id: 'frame', label: 'Frame', icon: 'crop_free', tool: 'frame', dividerAfter: true },
     { id: 'asset', label: 'Image', icon: 'image', action: () => {
       const input = document.createElement('input')
       input.type = 'file'
@@ -1326,6 +1398,7 @@ function BoardEditor({
       <CanvasBackgroundContext.Provider value={backgroundMode}>
         <Tldraw {...pluginProps} components={editorComponents} store={store} onMount={onMount} licenseKey={licenseKey || undefined}>
           <StudioZoomControls />
+          <ToolOptionsPanel />
         </Tldraw>
       </CanvasBackgroundContext.Provider>
       {keylessDevelopmentMode && <div className="canvas-license-note" role="status">Local preview · production deployments require a valid tldraw license key.</div>}
@@ -1337,29 +1410,33 @@ function BoardEditor({
           <div className="studio-board-switcher" ref={boardMenuRef}>
             <button type="button" className="studio-board-trigger" aria-expanded={boardMenuOpen} aria-haspopup="true" onClick={() => { setBoardMenuOpen((value) => !value) }}>
               <VellumMark /><span>{boardTitle}</span>
-              <span className="material-symbols-outlined" aria-hidden="true">expand_more</span>
+              <Icon name="expand_more" />
             </button>
             {boardMenuOpen && (
               <div className="studio-board-menu">
                 <p className="dashboard-section-label">BOARDS</p>
                 {boards.map((board) => (
-                  <button key={board.id} type="button" className={board.id === roomId ? 'is-current' : ''} onClick={() => { setBoardMenuOpen(false); onOpenBoard(board.id) }}>
-                    <span className="sidebar-board-dot" aria-hidden="true" />{board.name}
-                  </button>
+                  <div key={board.id} className={'studio-board-menu-row' + (board.id === roomId ? ' is-current' : '')}>
+                    <button type="button" className="studio-board-menu-open" onClick={() => { setBoardMenuOpen(false); onOpenBoard(board.id) }}>
+                      <span className="sidebar-board-dot" aria-hidden="true" /><span className="studio-board-menu-name">{board.name}</span>
+                    </button>
+                    <button type="button" className="studio-board-menu-action" aria-label={'Rename ' + board.name} title="Rename" onClick={() => { setBoardMenuOpen(false); onRenameBoard(board.id, board.name) }}><Icon name="edit" /></button>
+                    <button type="button" className="studio-board-menu-action is-danger" aria-label={'Delete ' + board.name} title="Delete" onClick={() => { setBoardMenuOpen(false); onDeleteBoard(board.id, board.name) }}><Icon name="delete" /></button>
+                  </div>
                 ))}
                 <button type="button" className="studio-board-new" onClick={() => { setBoardMenuOpen(false); onOpenBoard(uniqueId()) }}>
-                  <span className="material-symbols-outlined" aria-hidden="true">add</span>New board
+                  <Icon name="add" />New board
                 </button>
               </div>
             )}
           </div>
           <span className="studio-header-separator" />
           <button type="button" className={'studio-header-action' + (filesPanelOpen ? ' is-selected' : '')} aria-pressed={filesPanelOpen} aria-label="Files" onClick={() => setFilesPanelOpen((value) => !value)}>
-            <span className="material-symbols-outlined" aria-hidden="true">folder_open</span><span>Files</span>
+            <Icon name="folder_open" /><span>Files</span>
           </button>
           <span className="studio-header-separator" />
-          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Undo" disabled={!canUndo} onClick={() => editorRef.current?.undo()}><span className="material-symbols-outlined" aria-hidden="true">undo</span><span className="icon-btn-label">Undo</span></button>
-          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Redo" disabled={!canRedo} onClick={() => editorRef.current?.redo()}><span className="material-symbols-outlined" aria-hidden="true">redo</span><span className="icon-btn-label">Redo</span></button>
+          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Undo" disabled={!canUndo} onClick={() => editorRef.current?.undo()}><Icon name="undo" /><span className="icon-btn-label">Undo</span></button>
+          <button type="button" className="studio-icon-button icon-btn-expandable" aria-label="Redo" disabled={!canRedo} onClick={() => editorRef.current?.redo()}><Icon name="redo" /><span className="icon-btn-label">Redo</span></button>
           <span className="studio-header-separator" />
           <div className="studio-background-switch" role="group" aria-label="Canvas background" ref={bgSwitchRef}>
             <SegmentedIndicator containerRef={bgSwitchRef} activeSelector='[aria-pressed="true"]' className="is-soft" inset={2} activeKey={backgroundMode} />
@@ -1372,13 +1449,13 @@ function BoardEditor({
         <nav className="studio-header-pill studio-mode-switch" aria-label="Canvas mode" ref={modeSwitchRef}>
           <SegmentedIndicator containerRef={modeSwitchRef} activeSelector=".is-active" className="" inset={5} activeKey={studioMode} />
           <button type="button" className={studioMode === 'contribute' ? 'is-active' : ''} aria-pressed={studioMode === 'contribute'} onClick={() => { setStudioMode('contribute'); if (!chatOpen) onToggleChat() }}>
-            <span className="material-symbols-outlined" aria-hidden="true">chat_bubble_outline</span>Contribute
+            <Icon name="chat_bubble_outline" />Contribute
           </button>
           <button type="button" className={studioMode === 'create' ? 'is-active' : ''} aria-pressed={studioMode === 'create'} onClick={() => { setStudioMode('create'); selectTool('select') }}>
-            <span className="material-symbols-outlined" aria-hidden="true">edit</span>Create
+            <Icon name="edit" />Create
           </button>
           <button type="button" className={studioMode === 'present' ? 'is-active' : ''} aria-pressed={studioMode === 'present'} onClick={() => { setStudioMode('present'); editorRef.current?.zoomToFit({ animation: { duration: 220 } }); selectTool('hand') }}>
-            <span className="material-symbols-outlined" aria-hidden="true">play_arrow</span>Present
+            <Icon name="play_arrow" />Present
           </button>
         </nav>
 
@@ -1388,10 +1465,10 @@ function BoardEditor({
           </div>
           <span className="studio-header-separator" />
           <button type="button" className={'studio-header-action' + (chatOpen ? ' is-selected' : '')} aria-label="Toggle team chat" aria-pressed={chatOpen} onClick={onToggleChat}>
-            <span className="material-symbols-outlined" aria-hidden="true">forum</span><span>Chat</span>
+            <Icon name="forum" /><span>Chat</span>
           </button>
           <button type="button" id="share-btn" className="studio-share-button" onClick={onCopyLink}>
-            <span className="material-symbols-outlined" aria-hidden="true">person_add</span><span>Share</span>
+            <Icon name="person_add" /><span>Share</span>
           </button>
         </div>
       </header>
@@ -1414,7 +1491,7 @@ function BoardEditor({
                 title={button.label}
                 onClick={() => button.tool ? selectTool(button.tool) : button.action?.()}
               >
-                <span className="material-symbols-outlined" aria-hidden="true">{button.icon}</span>
+                <Icon name={button.icon} />
               </button>
               {button.dividerAfter && <span className="vellum-rail-divider" aria-hidden="true" />}
             </Fragment>
@@ -1470,8 +1547,8 @@ function BoardEditor({
       )}
 
       <div className="studio-quick-actions vellum-bottom-bar">
-        <button type="button" onClick={duplicateSelection}><span className="material-symbols-outlined" aria-hidden="true">content_copy</span>Duplicate</button>
-        <button type="button" onClick={deleteSelection}><span className="material-symbols-outlined" aria-hidden="true">delete</span>Delete</button>
+        <button type="button" onClick={duplicateSelection}><Icon name="content_copy" />Duplicate</button>
+        <button type="button" onClick={deleteSelection}><Icon name="delete" />Delete</button>
         <span className="vellum-user-dot" title={username} aria-label={'Active user: ' + username}>{username.slice(0, 1).toUpperCase()}</span>
       </div>
     </div>
@@ -1591,7 +1668,7 @@ function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
           <p className="chat-state">Loading conversation…</p>
         ) : messages.length === 0 ? (
           <div className="chat-empty">
-            <span className="chat-empty-mark" aria-hidden="true"><span className="material-symbols-outlined">auto_awesome</span></span>
+            <span className="chat-empty-mark" aria-hidden="true"><Icon name="auto_awesome" /></span>
             <strong>Start the conversation</strong>
             <p>Share a thought, ask a question, or leave a note for the team.</p>
           </div>
@@ -1629,7 +1706,7 @@ function ChatPanel({ roomId, username }: { roomId: string; username: string }) {
         />
         <div className="chat-composer-footer">
           <span>Enter to send · Shift + Enter for a new line</span>
-          <button type="submit" disabled={!draft.trim() || sending}>{sending ? 'Sending…' : <>Send <span className="material-symbols-outlined" aria-hidden="true">send</span></>}</button>
+          <button type="submit" disabled={!draft.trim() || sending}>{sending ? 'Sending…' : <>Send <Icon name="send" /></>}</button>
         </div>
       </form>
     </section>
@@ -1652,7 +1729,7 @@ function WorkspaceDock({
           <p className="eyebrow">CONVERSATION</p>
           <strong>Team chat</strong>
         </div>
-        <button type="button" className="dock-close icon-btn-expandable" aria-label="Close chat" onClick={onClose}><span className="material-symbols-outlined" aria-hidden="true">close</span><span className="icon-btn-label">Close</span></button>
+        <button type="button" className="dock-close icon-btn-expandable" aria-label="Close chat" onClick={onClose}><Icon name="close" /><span className="icon-btn-label">Close</span></button>
       </header>
       <ChatPanel roomId={roomId} username={username} />
     </aside>
@@ -1825,6 +1902,36 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
     }
   }, [activeDirectory, refreshFiles, selectedFile, showNotice])
 
+  const renameBoard = useCallback(async (id: string, currentName: string) => {
+    const name = window.prompt('Rename board', currentName)
+    if (name === null) return
+    const trimmed = name.trim()
+    if (!trimmed) { showNotice('Board name cannot be empty.'); return }
+    try {
+      const response = await fetch('/api/boards/' + encodeURIComponent(id), { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: trimmed }) })
+      const data = (await response.json().catch(() => ({}))) as { error?: string }
+      if (!response.ok) throw new Error(data.error || 'Unable to rename board.')
+      await refreshBoards()
+      showNotice('Board renamed')
+    } catch (cause) {
+      showNotice(cause instanceof Error ? cause.message : 'Unable to rename board.')
+    }
+  }, [refreshBoards, showNotice])
+
+  const deleteBoard = useCallback(async (id: string, name: string) => {
+    if (!window.confirm('Delete "' + name + '"? This removes the board for everyone.')) return
+    try {
+      const response = await fetch('/api/boards/' + encodeURIComponent(id), { method: 'DELETE' })
+      const data = (await response.json().catch(() => ({}))) as { error?: string }
+      if (!response.ok && response.status !== 204) throw new Error(data.error || 'Unable to delete board.')
+      showNotice('Board deleted')
+      if (getRoomId() === id) { returnToBoards(); return }
+      await refreshBoards()
+    } catch (cause) {
+      showNotice(cause instanceof Error ? cause.message : 'Unable to delete board.')
+    }
+  }, [refreshBoards, showNotice])
+
   const copyBoardLink = useCallback(async () => {
     try {
       await navigator.clipboard.writeText(window.location.href)
@@ -1920,14 +2027,14 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
         <aside id="workspace-sidebar" className={'workspace-sidebar' + (explorerOpen ? ' is-open' : '')} aria-label="Workspace navigation and project files">
           <div className="sidebar-brand"><VellumBrand /></div>
           <nav className="sidebar-navigation" aria-label="Main navigation">
-            <button type="button" className="sidebar-nav-item" onClick={returnToBoards}><span className="material-symbols-outlined" aria-hidden="true">dashboard</span>Dashboard</button>
-            <button type="button" className="sidebar-nav-item" onClick={openFirstBoard}><span className="material-symbols-outlined" aria-hidden="true">draw</span>Canvas</button>
-            <button type="button" className="sidebar-nav-item" onClick={openFirstFile}><span className="material-symbols-outlined" aria-hidden="true">code</span>File editor</button>
+            <button type="button" className="sidebar-nav-item" onClick={returnToBoards}><Icon name="dashboard" />Dashboard</button>
+            <button type="button" className="sidebar-nav-item" onClick={openFirstBoard}><Icon name="draw" />Canvas</button>
+            <button type="button" className="sidebar-nav-item" onClick={openFirstFile}><Icon name="code" />File editor</button>
           </nav>
           <div className="sidebar-board-section">
             <div className="sidebar-section-heading">
               <span>BOARDS</span>
-              <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}><span className="material-symbols-outlined" aria-hidden="true">add</span></button>
+              <button type="button" aria-label="Create a board" title="Create a board" onClick={createBoard}><Icon name="add" /></button>
             </div>
             {boardsLoading && boards.length === 0 ? (
               <p className="sidebar-list-state">Loading boards…</p>
@@ -1982,11 +2089,11 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               </nav>
               <div className="dashboard-topbar-actions">
                 <label className="dashboard-search">
-                  <span className="material-symbols-outlined" aria-hidden="true">search</span>
+                  <Icon name="search" />
                   <input type="search" placeholder="Search boards, files, or notes…" value={dashboardSearch} onChange={(event) => setDashboardSearch(event.target.value)} />
                 </label>
-                <button className="workspace-primary-button" type="button" onClick={createBoard}><span className="material-symbols-outlined" aria-hidden="true">add</span>New Board</button>
-                <button className="workspace-quiet-button dashboard-chat-button" type="button" aria-pressed={dockOpen} onClick={() => setDockOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">forum</span><span>Chat</span></button>
+                <button className="workspace-primary-button" type="button" onClick={createBoard}><Icon name="add" />New Board</button>
+                <button className="workspace-quiet-button dashboard-chat-button" type="button" aria-pressed={dockOpen} onClick={() => setDockOpen((value) => !value)}><Icon name="forum" /><span>Chat</span></button>
                 <button className="dashboard-account-button" type="button" title={'Sign out ' + user.username} onClick={() => void handleLogout()}>
                   <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
                   <span className="dashboard-account-copy"><strong>{user.username}</strong><small>Workspace</small></span>
@@ -2007,9 +2114,9 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
               <div className="file-topbar-path"><span>Workspace</span><span aria-hidden="true">/</span><strong>{selectedFile}</strong></div>
               <div className="file-topbar-actions">
                 <button className="workspace-quiet-button" type="button" aria-expanded={explorerOpen} onClick={() => setExplorerOpen((value) => !value)}>
-                  <span className="material-symbols-outlined" aria-hidden="true">dock_to_right</span>Files
+                  <Icon name="dock_to_right" />Files
                 </button>
-                <button className="workspace-quiet-button file-chat-button" type="button" aria-pressed={dockOpen} onClick={() => setDockOpen((value) => !value)}><span className="material-symbols-outlined" aria-hidden="true">forum</span>Chat</button>
+                <button className="workspace-quiet-button file-chat-button" type="button" aria-pressed={dockOpen} onClick={() => setDockOpen((value) => !value)}><Icon name="forum" />Chat</button>
                 <span className="studio-avatar is-current">{user.username.slice(0, 1).toUpperCase()}</span>
               </div>
             </header>
@@ -2028,6 +2135,8 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                   activeDirectory={activeDirectory}
                   onDirectoryChange={setActiveDirectory}
                   onOpenBoard={openBoard}
+                  onRenameBoard={(id, name) => void renameBoard(id, name)}
+                  onDeleteBoard={(id, name) => void deleteBoard(id, name)}
                   onOpenFile={openFile}
                   onUploadFiles={(incoming, directory) => void uploadFiles(incoming, directory)}
                   onCreateFile={() => void createFile()}
