@@ -1,13 +1,9 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
+import { createContext, Fragment, lazy, Suspense, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import type { ChangeEvent, DragEvent, FormEvent, KeyboardEvent as ReactKeyboardEvent, ReactNode } from 'react'
 import { Icon } from './Icon'
+import { VellumMark, VellumBrand, LoadingScreen, usePopoverDismissal, SegmentedIndicator, NavIndicator, AnimatedNumber } from './workspace-ui'
 import { useSync } from '@tldraw/sync'
 import { Tldraw, createShapeId, defaultShapeUtils, uniqueId, useColorMode, useEditor, useValue, DefaultColorStyle, DefaultDashStyle, DefaultFillStyle, DefaultFontStyle, DefaultSizeStyle, type Editor, type TLAssetStore } from 'tldraw'
-import CodeMirror from '@uiw/react-codemirror'
-import { LanguageDescription, type LanguageSupport } from '@codemirror/language'
-import { languages } from '@codemirror/language-data'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
 import { OPEN_PROJECT_FILE_EVENT } from '../plugins/cells'
 import { getPluginProps, mountPlugins } from '../plugins/registry'
 import { isTldrawDevelopmentContext } from './license-mode'
@@ -139,11 +135,6 @@ function isTextFile(path: string): boolean {
 
 const MEDIA_EXTENSIONS = ['png', 'jpg', 'jpeg', 'gif', 'webp', 'avif', 'svg', 'mp4', 'webm', 'mov']
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return bytes + ' B'
-  if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB'
-  return (bytes / (1024 * 1024)).toFixed(1) + ' MB'
-}
 
 const multiplayerAssets: TLAssetStore = {
   async upload(_asset, file) {
@@ -159,28 +150,6 @@ const multiplayerAssets: TLAssetStore = {
   resolve(asset) {
     return asset.props.src
   },
-}
-
-function VellumMark({ large = false }: { large?: boolean }) {
-  return (
-    <img
-      className={'vellum-mark' + (large ? ' is-large' : '')}
-      src="/vellum-mark.png"
-      alt=""
-      aria-hidden="true"
-      width={large ? 48 : 32}
-      height={large ? 48 : 32}
-      draggable={false}
-    />
-  )
-}
-
-function VellumBrand({ compact = false }: { compact?: boolean }) {
-  return <span className={'vellum-brand' + (compact ? ' is-compact' : '')}><VellumMark /><span className="vellum-wordmark">VELLUM</span></span>
-}
-
-function LoadingScreen({ message = 'Opening workspace…' }: { message?: string }) {
-  return <main className="setup-screen"><p className="workspace-loading">{message}</p></main>
 }
 
 function AuthScreen({
@@ -659,163 +628,7 @@ function BoardOverview({
   )
 }
 
-function MarkdownPreview({ content }: { content: string }) {
-  return (
-    <article className="markdown-preview">
-      <ReactMarkdown remarkPlugins={[remarkGfm]}>{content}</ReactMarkdown>
-    </article>
-  )
-}
-
-function FileEditor({
-  path,
-  onSaved,
-}: {
-  path: string
-  onSaved: () => void
-}) {
-  const [content, setContent] = useState('')
-  const [savedContent, setSavedContent] = useState('')
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState('')
-  const [saving, setSaving] = useState(false)
-  const [mode, setMode] = useState<'edit' | 'split' | 'preview'>('edit')
-  const [languageSupport, setLanguageSupport] = useState<LanguageSupport | null>(null)
-  const fileModeRef = useRef<HTMLDivElement | null>(null)
-  const isMarkdown = ['md', 'markdown'].includes(fileExtension(path))
-  const isDirty = content !== savedContent
-  const languageDescription = useMemo(() => LanguageDescription.matchFilename(languages, path), [path])
-
-  useEffect(() => {
-    let active = true
-    setLoading(true)
-    setError('')
-    setMode('edit')
-    fetch('/api/files/content?path=' + encodeURIComponent(path))
-      .then(async (response) => {
-        const data = (await response.json().catch(() => ({}))) as { content?: string; error?: string }
-        if (!response.ok || typeof data.content !== 'string') throw new Error(data.error || 'Unable to open this file.')
-        if (active) {
-          setContent(data.content)
-          setSavedContent(data.content)
-        }
-      })
-      .catch((cause) => {
-        if (active) setError(cause instanceof Error ? cause.message : 'Unable to open this file.')
-      })
-      .finally(() => { if (active) setLoading(false) })
-    return () => { active = false }
-  }, [path])
-
-  useEffect(() => {
-    let active = true
-    setLanguageSupport(null)
-    if (languageDescription) {
-      void languageDescription.load().then((support) => {
-        if (active) setLanguageSupport(support)
-      }).catch(() => {
-        if (active) setLanguageSupport(null)
-      })
-    }
-    return () => { active = false }
-  }, [languageDescription])
-
-  const save = useCallback(async () => {
-    setSaving(true)
-    setError('')
-    try {
-      const response = await fetch('/api/files/content?path=' + encodeURIComponent(path), {
-        method: 'PUT',
-        headers: { 'Content-Type': 'text/plain; charset=utf-8' },
-        body: content,
-      })
-      const data = (await response.json().catch(() => ({}))) as { error?: string }
-      if (!response.ok) throw new Error(data.error || 'Unable to save this file.')
-      setSavedContent(content)
-      onSaved()
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Unable to save this file.')
-    } finally {
-      setSaving(false)
-    }
-  }, [content, onSaved, path])
-
-  useEffect(() => {
-    function handleShortcut(event: KeyboardEvent) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 's') {
-        event.preventDefault()
-        if (isDirty && !saving && !loading) void save()
-      }
-    }
-    window.addEventListener('keydown', handleShortcut)
-    return () => window.removeEventListener('keydown', handleShortcut)
-  }, [isDirty, loading, save, saving])
-
-  return (
-    <section className="file-workspace">
-      <header className="file-workspace-header">
-        <div className="file-title-group">
-          <span className="file-title-icon" aria-hidden="true"><Icon name={isMarkdown ? 'description' : 'insert_drive_file'} /></span>
-          <div>
-            <h1>{path.split('/').at(-1)}</h1>
-            <p>{path} · {languageDescription?.name ?? 'Plain text'}{isDirty ? ' · Unsaved changes' : ' · Saved'}</p>
-          </div>
-        </div>
-        <div className="file-editor-actions">
-          {isMarkdown && (
-            <div className="file-mode-switch" role="group" aria-label="Markdown view" ref={fileModeRef}>
-              <SegmentedIndicator containerRef={fileModeRef} activeSelector=".is-active" className="is-surface" inset={3} activeKey={mode} />
-              <button type="button" className={mode === 'edit' ? 'is-active' : ''} aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>Edit</button>
-              <button type="button" className={mode === 'split' ? 'is-active' : ''} aria-pressed={mode === 'split'} onClick={() => setMode('split')}>Split</button>
-              <button type="button" className={mode === 'preview' ? 'is-active' : ''} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>Preview</button>
-            </div>
-          )}
-          <button className="workspace-primary-button save-button" type="button" disabled={!isDirty || saving || loading} onClick={() => void save()}>
-            {saving ? 'Saving…' : 'Save'}
-          </button>
-        </div>
-      </header>
-      {error && <p className="file-editor-error" role="alert">{error}</p>}
-      <div className={'file-editor-body' + (isMarkdown && mode === 'split' ? ' is-split' : '')}>
-        {loading ? <p className="workspace-message">Opening file…</p> : isMarkdown && mode === 'preview'
-          ? <MarkdownPreview content={content} />
-          : isMarkdown && mode === 'split'
-            ? (
-              <div className="file-editor-split">
-                <div className="file-editor-source">
-                  <CodeMirror
-                    value={content}
-                    height="100%"
-                    theme="light"
-                    extensions={languageSupport ? [languageSupport] : []}
-                    onChange={setContent}
-                    basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
-                    aria-label={'Edit ' + path}
-                  />
-                </div>
-                <div className="file-editor-preview"><MarkdownPreview content={content} /></div>
-              </div>
-            )
-            : (
-              <CodeMirror
-                value={content}
-                height="100%"
-                theme="light"
-                extensions={languageSupport ? [languageSupport] : []}
-                onChange={setContent}
-                basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
-                aria-label={'Edit ' + path}
-              />
-            )}
-      </div>
-      <footer className="file-editor-footer">
-        <span className="save-state-chip"><Icon name={saving ? 'hourglass_top' : isDirty ? 'edit' : 'check'} />{saving ? 'Saving…' : isDirty ? 'Unsaved changes' : 'Saved'}</span>
-        <span>{content.split('\n').length} lines · {formatFileSize(new Blob([content]).size)}</span>
-        <span>Ctrl/⌘ S to save</span>
-      </footer>
-    </section>
-  )
-}
+const FileEditor = lazy(() => import('./ProjectFileEditor'))
 
 function StudioZoomControls() {
   const editor = useEditor()
@@ -926,99 +739,6 @@ function ToolOptionsPanel() {
   )
 }
 
-function usePopoverDismissal(refs: Array<{ current: HTMLElement | null }>, open: boolean, onClose: () => void) {
-  useEffect(() => {
-    if (!open) return
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
-    }
-    function handlePointerDown(event: PointerEvent) {
-      const target = event.target as Node | null
-      if (target && refs.every((ref) => !ref.current?.contains(target))) onClose()
-    }
-    document.addEventListener('keydown', handleKeyDown)
-    document.addEventListener('pointerdown', handlePointerDown)
-    return () => {
-      document.removeEventListener('keydown', handleKeyDown)
-      document.removeEventListener('pointerdown', handlePointerDown)
-    }
-  }, [open, onClose, refs])
-}
-
-function SegmentedIndicator({ containerRef, activeSelector, className = '', inset = 3, activeKey }: { containerRef: { current: HTMLElement | null }; activeSelector: string; className?: string; inset?: number; activeKey?: string | number }) {
-  const [style, setStyle] = useState<{ x: number; y: number; w: number; h: number } | null>(null)
-
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-    const update = () => {
-      const active = container.querySelector<HTMLElement>(activeSelector)
-      if (!active) { setStyle(null); return }
-      const c = container.getBoundingClientRect()
-      const a = active.getBoundingClientRect()
-      setStyle({ x: a.left - c.left + inset, y: a.top - c.top + inset, w: Math.max(0, a.width - inset * 2), h: Math.max(0, a.height - inset * 2) })
-    }
-    update()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
-    ro?.observe(container)
-    for (const child of Array.from(container.children)) if (child instanceof HTMLElement) ro?.observe(child)
-    window.addEventListener('resize', update)
-    return () => { ro?.disconnect(); window.removeEventListener('resize', update) }
-  }, [containerRef, activeSelector, inset, activeKey])
-
-  if (!style) return null
-  return <span className={'segmented-indicator ' + className} style={{ width: style.w, height: style.h, transform: `translate(${style.x}px, ${style.y}px)` }} aria-hidden="true" />
-}
-
-function NavIndicator({ containerRef }: { containerRef: { current: HTMLElement | null } }) {
-  const [style, setStyle] = useState<{ x: number; w: number } | null>(null)
-  useEffect(() => {
-    const container = containerRef.current
-    if (!container) return
-    const update = () => {
-      const active = container.querySelector<HTMLElement>('[aria-current="page"], [aria-selected="true"].is-active, .is-active')
-      if (!active) { setStyle(null); return }
-      const c = container.getBoundingClientRect()
-      const a = active.getBoundingClientRect()
-      const pad = 12
-      setStyle({ x: a.left - c.left + pad, w: Math.max(0, a.width - pad * 2) })
-    }
-    update()
-    const ro = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(update) : null
-    ro?.observe(container)
-    for (const child of Array.from(container.children)) if (child instanceof HTMLElement) ro?.observe(child)
-    window.addEventListener('resize', update)
-    return () => { ro?.disconnect(); window.removeEventListener('resize', update) }
-  }, [containerRef])
-  if (!style) return null
-  return <span className="nav-tab-indicator" style={{ width: style.w, transform: `translateX(${style.x}px)` }} aria-hidden="true" />
-}
-
-function AnimatedNumber({ value, className = '' }: { value: number; className?: string }) {
-  const [display, setDisplay] = useState(value)
-  const prev = useRef(value)
-  useEffect(() => {
-    const from = prev.current
-    const to = value
-    if (from === to) return
-    const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-    if (reduce) { prev.current = to; setDisplay(to); return }
-    const duration = 220
-    let raf = 0
-    const start = performance.now()
-    const tick = (now: number) => {
-      const t = Math.min(1, (now - start) / duration)
-      const eased = 1 - Math.pow(1 - t, 3)
-      setDisplay(Math.round(from + (to - from) * eased))
-      if (t < 1) raf = requestAnimationFrame(tick)
-      else prev.current = to
-    }
-    raf = requestAnimationFrame(tick)
-    return () => cancelAnimationFrame(raf)
-  }, [value])
-  useEffect(() => { prev.current = value }, []) // mount only
-  return <span className={className}>{display}</span>
-}
 const VELLUM_INKS = [
   { id: 'green', label: 'Botanical Pine', hex: '#143D2B' },
   { id: 'black', label: 'Charcoal', hex: '#1B1C1A' },
@@ -2149,7 +1869,9 @@ function Workspace({ user, onLogout }: { user: AuthUser; onLogout: () => void })
                   onInsertFileReady={registerFileInsertHandler}
                 />
               ) : selectedFile ? (
-                <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
+                <Suspense fallback={<p className="workspace-loading">Loading editor…</p>}>
+                  <FileEditor key={selectedFile} path={selectedFile} onSaved={() => { void refreshFiles(); showNotice('File saved') }} />
+                </Suspense>
               ) : (
                 <BoardOverview
                   boards={boards}
