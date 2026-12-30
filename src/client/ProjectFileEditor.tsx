@@ -33,6 +33,7 @@ export default function FileEditor({
   const isMarkdown = fileExtension(path) === 'md' || fileExtension(path) === 'markdown'
   const isDirty = content !== savedContent
   const contentRef = useRef(content)
+  const modeSwitchRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => { contentRef.current = content }, [content])
 
@@ -100,12 +101,11 @@ export default function FileEditor({
   }, [save])
 
   const header = useMemo(() => path.split('/').at(-1) ?? path, [path])
-  const modeSwitchRef = useRef<HTMLDivElement>(null)
 
   return (
-    <section className="file-workspace file-editor">
-      <header className="file-workspace-header file-editor-header">
-        <div className="file-editor-title">
+    <section className="file-workspace">
+      <header className="file-workspace-header">
+        <div className="file-title-group">
           <span className="file-title-icon" aria-hidden="true"><Icon name={isMarkdown ? 'description' : 'insert_drive_file'} /></span>
           <div>
             <p className="dashboard-section-label">PROJECT FILE</p>
@@ -115,11 +115,11 @@ export default function FileEditor({
         </div>
         <div className="file-editor-actions">
           {isMarkdown && (
-            <div className="file-mode-switch" role="radiogroup" aria-label="Markdown view" ref={modeSwitchRef}>
+            <div className="file-mode-switch" role="group" aria-label="Markdown view" ref={modeSwitchRef}>
               <SegmentedIndicator containerRef={modeSwitchRef} activeSelector=".is-active" className="is-soft" inset={2} activeKey={mode} />
-              <button type="button" role="radio" aria-checked={mode === 'edit'} className={mode === 'edit' ? 'is-active' : ''} onClick={() => setMode('edit')}>Edit</button>
-              <button type="button" role="radio" aria-checked={mode === 'split'} className={mode === 'split' ? 'is-active' : ''} onClick={() => setMode('split')}>Split</button>
-              <button type="button" role="radio" aria-checked={mode === 'preview'} className={mode === 'preview' ? 'is-active' : ''} onClick={() => setMode('preview')}>Preview</button>
+              <button type="button" className={mode === 'edit' ? 'is-active' : ''} aria-pressed={mode === 'edit'} onClick={() => setMode('edit')}>Edit</button>
+              <button type="button" className={mode === 'split' ? 'is-active' : ''} aria-pressed={mode === 'split'} onClick={() => setMode('split')}>Split</button>
+              <button type="button" className={mode === 'preview' ? 'is-active' : ''} aria-pressed={mode === 'preview'} onClick={() => setMode('preview')}>Preview</button>
             </div>
           )}
           <button type="button" className="file-save-button" disabled={saving || loading || !isDirty} onClick={() => void save()}>
@@ -129,20 +129,36 @@ export default function FileEditor({
       </header>
       {error && <p className="workspace-error">{error}</p>}
       <div className={'file-editor-body' + (isMarkdown && mode === 'split' ? ' is-split' : '') + (mode === 'preview' ? ' is-preview' : '')}>
-        {loading ? <p className="workspace-loading">Loading file…</p> : mode === 'preview' ? <MarkdownPreview content={content} /> : (
-          <>
-            <CodeMirror
-              value={content}
-              height="100%"
-              theme="light"
-              extensions={languageSupport ? [languageSupport] : []}
-              onChange={setContent}
-              basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
-              aria-label={'Edit ' + path}
-            />
-            {isMarkdown && mode === 'split' && <MarkdownPreview content={content} />}
-          </>
-        )}
+        {loading ? <p className="workspace-loading">Loading file…</p> : isMarkdown && mode === 'preview'
+          ? <MarkdownPreview content={content} />
+          : isMarkdown && mode === 'split'
+            ? (
+              <div className="file-editor-split">
+                <div className="file-editor-source">
+                  <CodeMirror
+                    value={content}
+                    height="100%"
+                    theme="light"
+                    extensions={languageSupport ? [languageSupport] : []}
+                    onChange={setContent}
+                    basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
+                    aria-label={'Edit ' + path}
+                  />
+                </div>
+                <div className="file-editor-preview"><MarkdownPreview content={content} /></div>
+              </div>
+            )
+            : (
+              <CodeMirror
+                value={content}
+                height="100%"
+                theme="light"
+                extensions={languageSupport ? [languageSupport] : []}
+                onChange={setContent}
+                basicSetup={{ lineNumbers: true, foldGutter: true, highlightActiveLine: true, highlightActiveLineGutter: true, bracketMatching: true, closeBrackets: true, autocompletion: true }}
+                aria-label={'Edit ' + path}
+              />
+            )}
       </div>
       <footer className="file-editor-footer">
         <span className="save-state-chip"><Icon name={saving ? 'hourglass_top' : isDirty ? 'edit' : 'check'} />{saving ? 'Saving…' : isDirty ? 'Unsaved changes' : 'Saved'}</span>
