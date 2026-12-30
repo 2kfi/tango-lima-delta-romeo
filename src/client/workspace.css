@@ -7200,7 +7200,7 @@ button {
 .studio-canvas .studio-canvas-header {
   top: 12px; left: 12px; right: 12px;
   gap: 8px;
-  z-index: 40;
+  z-index: 260;
 }
 .studio-canvas .studio-header-pill {
   height: 48px;
